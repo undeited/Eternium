@@ -3795,7 +3795,7 @@ function EterniumUI:CreateWindow(options)
     if EterniumUI_Window.UIScale ~= EterniumUI_Window.UIScale then EterniumUI_Window.UIScale = 1 end
     EterniumUI_Window.UIScale = math.clamp(EterniumUI_Window.UIScale, 0.8, 1.2)
     EterniumUI_Window.ConfigId = EterniumUI_ConfigId
-    EterniumUI_Window.AutoSave = options.AutoSave ~= false
+    EterniumUI_Window.AutoSave = true
     EterniumUI_Window._pendingSaves = {}
     EterniumUI_Window._pendingColorUpdates = {}
     EterniumUI_Window._configRevision = 0
@@ -3938,7 +3938,7 @@ function EterniumUI:CreateWindow(options)
             end
             if type(meta.language) == "string" then EterniumUI:SetLanguage(meta.language) end
             if type(meta.transparency) == "number" then EterniumUI_Window:SetTransparency(meta.transparency) end
-            if type(meta.autoSave) == "boolean" then EterniumUI_Window.AutoSave = meta.autoSave end
+            EterniumUI_Window.AutoSave = true
             if type(meta.uiScale) == "number" then EterniumUI_Window:SetScale(meta.uiScale) end
             if type(meta.reducedMotion) == "boolean" then EterniumUI_Window:SetReducedMotion(meta.reducedMotion) end
             if type(meta.searchScope) == "string" and EterniumUI_Window.SetSearchScope then EterniumUI_Window:SetSearchScope(meta.searchScope, true) end
@@ -4008,7 +4008,6 @@ function EterniumUI:CreateWindow(options)
             end
         end
         if EterniumUI_Window._themeDropdown then EterniumUI_Window._themeDropdown:Set(EterniumUI_CurrentThemeName, true) end
-        if EterniumUI_Window._autoSaveToggle then EterniumUI_Window._autoSaveToggle:Set(EterniumUI_Window.AutoSave, true) end
         if EterniumUI_Window._transparencySlider then EterniumUI_Window._transparencySlider:Set(EterniumUI_GlobalTransparency * 100, true) end
         if EterniumUI_Window._minimizeModeDropdown then EterniumUI_Window._minimizeModeDropdown:Set(EterniumUI_Window.MinimizeMode == "shrink" and "Shrink" or "Fade", true) end
         if type(data._minimize_key) == "table" and type(data._minimize_key.value) == "string" then
@@ -8482,7 +8481,7 @@ function EterniumUI:CreateWindow(options)
             data._meta.theme = EterniumUI_CurrentThemeName
             data._meta.language = EterniumUI_CurrentLanguage
             data._meta.transparency = EterniumUI_GlobalTransparency
-            data._meta.autoSave = self.AutoSave
+            data._meta.autoSave = true
             data._meta.minimizeMode = self.MinimizeMode
             data._meta.sidebarCollapsed = true
             data._meta.minimizeKeyFormat = 2
@@ -8585,7 +8584,8 @@ function EterniumUI:CreateWindow(options)
         end
 
         function EterniumUI_Window:_ScheduleSave(configName)
-            if self._applying or EterniumUI_Destroyed or not self.AutoSave then return false end
+            if self._applying or EterniumUI_Destroyed then return false end
+            self.AutoSave = true
             configName = configName or self.CurrentConfig
             if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
 
@@ -8735,36 +8735,14 @@ function EterniumUI:CreateWindow(options)
             return EterniumUI_ListConfigs(EterniumUI_ConfigId)
         end
 
-        function EterniumUI_Window:BuildConfigSection(tab)
-            if tab._ezConfigBuilt then return end
-            tab._ezConfigBuilt = true
-            local savedConfigsDropdown, themeDropdown, languageDropdown
-            local confirmationOpen = false
-            local function confirmAction(key, name, callback)
-                if confirmationOpen then return end
-                confirmationOpen = true
-                local finished = false
-                EterniumUI:Notify({
-                    _TitleKey = "Confirm", _ContentKey = key, _ContentArgs = { name }, Style = "Warning", Duration = 0,
-                    Buttons = {
-                        { _TitleKey = "Cancel", Title = EterniumUI_Locale.Cancel },
-                        { _TitleKey = "Confirm", Title = EterniumUI_Locale.Confirm, Callback = function()
-                            if finished or EterniumUI_Destroyed then return end
-                            finished = true
-                            callback()
-                        end },
-                    },
-                    OnClose = function() finished = true; confirmationOpen = false end,
-                })
-            end
+        function EterniumUI_Window:BuildAppearanceSection(tab)
+            if not tab or tab._eterniumAppearanceBuilt then return end
+            tab._eterniumAppearanceBuilt = true
+            local themeDropdown, languageDropdown
             local function persistAppearance()
-                if EterniumUI_Window.AutoSave then EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig) end
+                EterniumUI_Window.AutoSave = true
+                EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
             end
-            local function report(ok, successKey, err, argument)
-                local args = ok and (argument ~= nil and { argument } or nil) or { tostring(err or "unknown error") }
-                EterniumUI:Notify({ Title = "Config", _ContentKey = ok and successKey or "ConfigFailed", _ContentArgs = args, _TranslateArg = not ok and 1 or nil, Style = ok and "Success" or "Error", Duration = 3 })
-            end
-            local function selected() return EterniumUI_Window._selectedConfig or EterniumUI_Window.CurrentConfig end
             local function localized(control, titleKey, descriptionKey, buttonKey)
                 local function update()
                     if not control or not control._row or not control._row.Parent then return end
@@ -8782,103 +8760,6 @@ function EterniumUI:CreateWindow(options)
                 update()
                 return control
             end
-            localized(tab:AddSection({ Title = EterniumUI_Locale.Configuration }), "Configuration")
-            EterniumUI_Window._autoSaveToggle = localized(tab:AddToggle({
-                Title = EterniumUI_Locale.AutoSave, Description = EterniumUI_Locale.AutoSaveDesc,
-                Default = EterniumUI_Window.AutoSave,
-                Callback = function(value)
-                    EterniumUI_Window.AutoSave = value
-                    if not EterniumUI_Window._applying then
-                        local ok, err = EterniumUI_Window:SaveConfig(EterniumUI_Window.CurrentConfig)
-                        if not ok then report(false, "", err) end
-                    end
-                end,
-            }), "AutoSave", "AutoSaveDesc")
-            local configNameInput = localized(tab:AddInput({
-                Title = EterniumUI_Locale.ConfigName, Description = EterniumUI_Locale.ConfigNameDesc,
-                Placeholder = "default", Default = "",
-            }), "ConfigName", "ConfigNameDesc")
-            localized(tab:AddButton({
-                Title = EterniumUI_Locale.SaveConfig, Description = EterniumUI_Locale.SaveConfigDesc, ButtonText = EterniumUI_Locale.Save,
-                Callback = function()
-                    local name = configNameInput.Value ~= "" and configNameInput.Value or EterniumUI_Window.CurrentConfig
-                    local ok, err = EterniumUI_Window:SaveConfig(name)
-                    if ok then
-                        if savedConfigsDropdown then savedConfigsDropdown:SetValues(EterniumUI_Window:ListConfigs()) end
-                        EterniumUI_SyncConfigDropdown(name)
-                        local autoloadOk, autoloadErr = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, name)
-                        if not autoloadOk then
-                            EterniumUI:Notify({ Title = "Config", _ContentKey = "ConfigSavedAutoloadFailed", _ContentArgs = { name, tostring(autoloadErr) }, _TranslateArg = 2, Style = "Warning", Duration = 4 })
-                            return
-                        end
-                    end
-                    report(ok, "ConfigSaved", err, name)
-                end,
-            }), "SaveConfig", "SaveConfigDesc", "Save")
-            savedConfigsDropdown = localized(tab:AddDropdown({
-                Title = EterniumUI_Locale.SavedConfigs, Description = EterniumUI_Locale.SavedConfigsDesc,
-                Values = EterniumUI_Window:ListConfigs(), Default = nil, TranslateValues = false,
-                Callback = function(name) EterniumUI_Window._selectedConfig = name end,
-            }), "SavedConfigs", "SavedConfigsDesc")
-            EterniumUI_Window._configDropdown = savedConfigsDropdown
-            if EterniumUI_Window._pendingConfigSync then
-                EterniumUI_SyncConfigDropdown(EterniumUI_Window._pendingConfigSync)
-                EterniumUI_Window._pendingConfigSync = nil
-            end
-            localized(tab:AddButton({
-                Title = EterniumUI_Locale.LoadConfig, Description = EterniumUI_Locale.LoadConfigDesc, ButtonText = EterniumUI_Locale.Load,
-                Callback = function()
-                    local name = selected()
-                    local ok, err = EterniumUI_Window:LoadConfig(name)
-                    report(ok, "ConfigLoaded", err, name)
-                end,
-            }), "LoadConfig", "LoadConfigDesc", "Load")
-            localized(tab:AddButton({
-                Title = EterniumUI_Locale.SetAutoload, Description = EterniumUI_Locale.SetAutoloadDesc, ButtonText = EterniumUI_Locale.Set,
-                Callback = function()
-                    local name = selected()
-                    local data, loadErr = EterniumUI_LoadConfig(EterniumUI_ConfigId, name)
-                    if not data then report(false, "", loadErr); return end
-                    local ok, err = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, name)
-                    report(ok, "AutoloadSet", err, name)
-                end,
-            }), "SetAutoload", "SetAutoloadDesc", "Set")
-            localized(tab:AddButton({
-                Title = EterniumUI_Locale.ClearAutoload, Description = EterniumUI_Locale.ClearAutoloadDesc, ButtonText = EterniumUI_Locale.Clear,
-                Callback = function()
-                    local ok, err = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, "default")
-                    report(ok, "AutoloadSet", err, "default")
-                end,
-            }), "ClearAutoload", "ClearAutoloadDesc", "Clear")
-            localized(tab:AddButton({
-                Title = EterniumUI_Locale.DeleteConfig, Description = EterniumUI_Locale.DeleteConfigDesc, ButtonText = EterniumUI_Locale.Delete,
-                Callback = function()
-                    local name = selected()
-                    confirmAction("ConfirmDelete", name, function()
-                        local ok, err = EterniumUI_Window:DeleteConfig(name)
-                        if ok and err then
-                            local prefix = "Config deleted, but autoload could not be reset: "
-                            if err:sub(1, #prefix) == prefix then
-                                EterniumUI:Notify({ Title = "Config", _ContentKey = "ConfigDeletedAutoloadFailed", _ContentArgs = { err:sub(#prefix + 1) }, _TranslateArg = 1, Style = "Warning", Duration = 4 })
-                            else
-                                EterniumUI:Notify({ Title = "Config", Content = err, Style = "Warning", Duration = 4 })
-                            end
-                        else
-                            report(ok, "ConfigDeleted", err, name)
-                        end
-                    end)
-                end,
-            }), "DeleteConfig", "DeleteConfigDesc", "Delete")
-            localized(tab:AddButton({
-                Title = EterniumUI_Locale.ResetDefaults, Description = EterniumUI_Locale.ResetDefaultsDesc, ButtonText = EterniumUI_Locale.Reset,
-                Callback = function()
-                    local name = EterniumUI_Window.CurrentConfig
-                    confirmAction("ConfirmReset", name, function()
-                        local ok, err = EterniumUI_Window:ResetConfig(name)
-                        report(ok, "ConfigReset", err)
-                    end)
-                end,
-            }), "ResetDefaults", "ResetDefaultsDesc", "Reset")
             localized(tab:AddSection({ Title = EterniumUI_Locale.Appearance }), "Appearance")
             EterniumUI_Window._minimizeKeyBind = localized(tab:AddKeybind({
                 Title = EterniumUI_Locale.MinimizeKey, Description = EterniumUI_Locale.MinimizeKeyDesc,
@@ -12019,7 +11900,6 @@ EterniumWindow._EterniumTrollTab = EterniumWindow:AddTab({ Title = "Troll", Icon
 EterniumWindow._EterniumMiscTab = EterniumWindow:AddTab({ Title = "Misc", Icon = "sliders" })
 local ServerTab = EterniumWindow:AddTab({ Title = "Server", Icon = "globe" })
 local EmotesTab = EterniumWindow:AddTab({ Title = "Emotes", Icon = "star" })
-local ConfigTab = EterniumWindow:AddTab({ Title = "Config", Icon = "sliders" });
 
 (function()
 local TrollTab = EterniumWindow._EterniumTrollTab
@@ -13594,7 +13474,7 @@ ServerTab:AddButton({ Title = "Server Hop", Description = "Join the smallest ava
     pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, LocalPlayer) end)
 end })
 
-EterniumWindow:BuildConfigSection(ConfigTab)
+EterniumWindow:BuildAppearanceSection(EterniumWindow._EterniumMiscTab)
 
 workspace.DescendantAdded:Connect(function(obj)
     if eterniumClosing then return end
@@ -13936,5 +13816,10 @@ EterniumUI._EterniumShutdown = function()
     end
     UserInputService.MouseIconEnabled = originalMouseIconEnabled
 end
+
+EterniumWindow.AutoSave = true
+pcall(function()
+    EterniumWindow:SaveConfig(EterniumWindow.CurrentConfig or "default")
+end)
 
 EterniumUI:Notify({ Title = "Eternium", Content = "Loaded v" .. ETERNIUM_VERSION, Style = "Success", Duration = 3 })
