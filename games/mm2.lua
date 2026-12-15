@@ -3966,6 +3966,46 @@ function EterniumUI:CreateWindow(options)
                     EterniumUI_Window.Frame.Size = UDim2.fromOffset(w, h)
                 end
             end
+            if type(meta.windowPosition) == "table" and EterniumUI_Window.Frame then
+                local savedX = tonumber(meta.windowPosition.x or meta.windowPosition[1])
+                local savedY = tonumber(meta.windowPosition.y or meta.windowPosition[2])
+                if savedX and savedY and savedX == savedX and savedY == savedY
+                    and math.abs(savedX) ~= math.huge and math.abs(savedY) ~= math.huge then
+                    local restoreWindow = EterniumUI_Window
+                    restoreWindow._positionRestoreGeneration = (restoreWindow._positionRestoreGeneration or 0) + 1
+                    local generation = restoreWindow._positionRestoreGeneration
+                    restoreWindow._restoringWindowPosition = true
+                    task.spawn(function()
+                        task.wait(0.1)
+                        local frame = restoreWindow.Frame
+                        local gui = EterniumUI_Gui
+                        if generation == restoreWindow._positionRestoreGeneration
+                            and not EterniumUI_Destroyed and frame and frame.Parent and gui then
+                            local guiOrigin = gui.AbsolutePosition
+                            local guiSize = gui.AbsoluteSize
+                            if guiSize.X > 1 and guiSize.Y > 1 then
+                                local x = math.clamp(savedX, 0, 1)
+                                local y = math.clamp(savedY, 0, 1)
+                                local desiredTopLeft = Vector2.new(
+                                    guiOrigin.X + guiSize.X * x - frame.AbsoluteSize.X * frame.AnchorPoint.X,
+                                    guiOrigin.Y + guiSize.Y * y - frame.AbsoluteSize.Y * frame.AnchorPoint.Y
+                                )
+                                local delta = desiredTopLeft - frame.AbsolutePosition
+                                local position = frame.Position
+                                frame.Position = UDim2.new(
+                                    position.X.Scale, position.X.Offset + delta.X,
+                                    position.Y.Scale, position.Y.Offset + delta.Y
+                                )
+                                EterniumUI_ClampToViewport(frame)
+                            end
+                        end
+                        task.wait(0.2)
+                        if generation == restoreWindow._positionRestoreGeneration then
+                            restoreWindow._restoringWindowPosition = false
+                        end
+                    end)
+                end
+            end
         end
         if EterniumUI_Window._themeDropdown then EterniumUI_Window._themeDropdown:Set(EterniumUI_CurrentThemeName, true) end
         if EterniumUI_Window._autoSaveToggle then EterniumUI_Window._autoSaveToggle:Set(EterniumUI_Window.AutoSave, true) end
@@ -6191,6 +6231,9 @@ function EterniumUI:CreateWindow(options)
 
         setMinimized = function(state)
             if not frame.Parent or EterniumUI_Window.Minimized == state then return end
+            if state and type(EterniumUI_Window._SaveWindowPosition) == "function" then
+                pcall(EterniumUI_Window._SaveWindowPosition, EterniumUI_Window)
+            end
             if windowInteraction.cancel then windowInteraction.cancel() end
             minimizeVersion = minimizeVersion + 1
             local version = minimizeVersion
@@ -6235,6 +6278,9 @@ function EterniumUI:CreateWindow(options)
             EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_Theme.TextDim }):Play()
         end)
         exitbtn.Activated:Connect(function()
+            if EterniumUI_Window._SaveWindowPosition then
+                pcall(EterniumUI_Window._SaveWindowPosition, EterniumUI_Window)
+            end
             if type(EterniumUI._EterniumShutdown) == "function" then
                 pcall(EterniumUI._EterniumShutdown)
             end
@@ -8445,6 +8491,13 @@ function EterniumUI:CreateWindow(options)
             data._meta.accent = { math.floor(EterniumUI_Theme.Accent.R * 255 + 0.5), math.floor(EterniumUI_Theme.Accent.G * 255 + 0.5), math.floor(EterniumUI_Theme.Accent.B * 255 + 0.5) }
             data._meta.accentMode = EterniumUI_AccentMode
             data._meta.searchScope = self:GetSearchScope()
+            if self._GetWindowPositionSnapshot then
+                local positionOk, position = pcall(self._GetWindowPositionSnapshot, self)
+                if positionOk and position then
+                    data._meta.windowPosition = position
+                    data._meta.windowPositionVersion = 1
+                end
+            end
 
             local ok, width, height = pcall(function()
                 local size = (shrinkPhase and expandedSize) or (self.Frame and self.Frame.Size)
@@ -8905,6 +8958,80 @@ function EterniumUI:CreateWindow(options)
         EterniumUI_Window.Frame = frame
         EterniumUI_Window.Titlebar = titlebar
         EterniumUI_Window.Sidebar = sidebar
+
+        function EterniumUI_Window:_GetWindowPositionSnapshot()
+            local currentFrame = self.Frame
+            local gui = EterniumUI_Gui
+            if not currentFrame or not currentFrame.Parent or not gui or self.Minimized then return nil end
+            if currentFrame:GetAttribute("EterniumUI_ShrinkBusy") then return nil end
+            local guiSize = gui.AbsoluteSize
+            if guiSize.X <= 1 or guiSize.Y <= 1 then return nil end
+            local guiOrigin = gui.AbsolutePosition
+            local absolute = currentFrame.AbsolutePosition
+            local size = currentFrame.AbsoluteSize
+            local anchor = currentFrame.AnchorPoint
+            local anchorX = absolute.X + size.X * anchor.X
+            local anchorY = absolute.Y + size.Y * anchor.Y
+            return {
+                x = math.clamp((anchorX - guiOrigin.X) / guiSize.X, 0, 1),
+                y = math.clamp((anchorY - guiOrigin.Y) / guiSize.Y, 0, 1),
+            }
+        end
+
+        function EterniumUI_Window:_SaveWindowPosition()
+            if EterniumUI_Destroyed or self._applying or self._restoringWindowPosition then return false end
+            local position = self:_GetWindowPositionSnapshot()
+            if not position then return false end
+            local configName = EterniumUI_GetAutoloadName(EterniumUI_ConfigId) or self.CurrentConfig or "default"
+            if not EterniumUI_ValidConfigName(configName) then configName = "default" end
+
+            local data = EterniumUI_LoadConfig(EterniumUI_ConfigId, configName)
+            if type(data) ~= "table" then
+                local built, result = pcall(self._BuildConfigData, self)
+                if not built then return false, tostring(result) end
+                data = result
+            end
+
+            data._meta = type(data._meta) == "table" and data._meta or {}
+            data._meta.windowPosition = position
+            data._meta.windowPositionVersion = 1
+            local saved, err = EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, data)
+            if not saved then return false, err end
+
+            if self.CurrentConfig == configName then
+                self.ConfigData = type(self.ConfigData) == "table" and self.ConfigData or {}
+                self.ConfigData._meta = type(self.ConfigData._meta) == "table" and self.ConfigData._meta or {}
+                self.ConfigData._meta.windowPosition = position
+                self.ConfigData._meta.windowPositionVersion = 1
+            end
+
+            local pending = self._pendingSaves and self._pendingSaves[configName]
+            if pending and type(pending.data) == "table" then
+                pending.data._meta = type(pending.data._meta) == "table" and pending.data._meta or {}
+                pending.data._meta.windowPosition = position
+                pending.data._meta.windowPositionVersion = 1
+            end
+            return true
+        end
+
+        local positionSaveGeneration = 0
+        EterniumUI_ConnectGlobal(frame:GetPropertyChangedSignal("Position"), function()
+            if EterniumUI_Destroyed or EterniumUI_Window._applying
+                or EterniumUI_Window._restoringWindowPosition or EterniumUI_Window.Minimized
+                or frame:GetAttribute("EterniumUI_ShrinkBusy") then
+                return
+            end
+            positionSaveGeneration = positionSaveGeneration + 1
+            local generation = positionSaveGeneration
+            task.delay(0.85, function()
+                if generation ~= positionSaveGeneration or EterniumUI_Destroyed
+                    or not frame.Parent or EterniumUI_Window.Minimized
+                    or EterniumUI_Window._restoringWindowPosition then
+                    return
+                end
+                EterniumUI_Window:_SaveWindowPosition()
+            end)
+        end)
         EterniumUI_Window.Dock = sidebar
         EterniumUI_Window.TabBar = tabsContainer
         EterniumUI_Window.TabList = dockList
@@ -8945,6 +9072,11 @@ end
 function EterniumUI:Destroy()
     if EterniumUI_DestroyState.complete then return true end
     if EterniumUI_Destroying then return false, "Destruction is already in progress" end
+    for _, window in ipairs(EterniumUI_Windows) do
+        if type(window._SaveWindowPosition) == "function" then
+            pcall(window._SaveWindowPosition, window)
+        end
+    end
     EterniumUI_Destroying = true
     local ok, err = pcall(function()
         if not EterniumUI_Destroyed then
@@ -9137,11 +9269,6 @@ local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local LocalPlayer = Players.LocalPlayer
-
-if game.PlaceId ~= 142823291 then
-    EterniumUI:Notify({ Title = "Eternium", Content = "Only works in Murder Mystery 2.", Style = "Error", Duration = 5 })
-    return
-end
 
 local ETERNIUM_VERSION = "1.1.1"
 local eterniumClosing = false
