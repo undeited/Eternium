@@ -1,0 +1,674 @@
+local requireModule = ...
+local EterniumUI = requireModule("EterniumUI")
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+local CoreGui = game:GetService("CoreGui")
+local Library = {
+    Options = {},
+    Toggles = {},
+    Buttons = {},
+    Labels = {},
+    Tabs = {},
+    Signals = {},
+    UnloadSignals = {},
+    IsMobile = UserInputService.TouchEnabled,
+    CornerRadius = 8,
+    ShowCustomCursor = true,
+    Unloaded = false,
+}
+local NativeWindow
+local OverlayGui
+local ActiveDraggables = {}
+local function stripMarkup(value)
+    return tostring(value or ""):gsub("<[^>]->", ""):gsub("&nbsp;", " ")
+end
+local function getGuiParent()
+    if type(gethui) == "function" then
+        local ok, result = pcall(gethui)
+        if ok and result then return result end
+    end
+    local ok, result = pcall(function() return CoreGui end)
+    if ok and result then return result end
+    return LocalPlayer:WaitForChild("PlayerGui")
+end
+local function ensureOverlay()
+    if OverlayGui and OverlayGui.Parent then return OverlayGui end
+    OverlayGui = Instance.new("ScreenGui")
+    OverlayGui.Name = "EterniumFTAPOverlay"
+    OverlayGui.ResetOnSpawn = false
+    OverlayGui.IgnoreGuiInset = true
+    OverlayGui.DisplayOrder = 10000
+    OverlayGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    local parent = getGuiParent()
+    local ok = pcall(function() OverlayGui.Parent = parent end)
+    if not ok or not OverlayGui.Parent then
+        OverlayGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+    end
+    return OverlayGui
+end
+local function fireChanged(proxy, value, ...)
+    local callbacks = proxy._changed
+    for index = 1, #callbacks do
+        pcall(callbacks[index], value, ...)
+    end
+end
+local function isArray(value)
+    if type(value) ~= "table" then return false end
+    local count = 0
+    for key in pairs(value) do
+        if type(key) ~= "number" then return false end
+        count += 1
+    end
+    return count == #value
+end
+local function toNativeMulti(value)
+    if type(value) ~= "table" then return {} end
+    if isArray(value) then return table.clone(value) end
+    local result = {}
+    for key, enabled in pairs(value) do
+        if enabled then result[#result + 1] = key end
+    end
+    table.sort(result, function(a, b) return tostring(a) < tostring(b) end)
+    return result
+end
+local function fromNativeMulti(value)
+    local result = {}
+    if type(value) == "table" then
+        for _, item in ipairs(value) do result[item] = true end
+    end
+    return result
+end
+local function makeControlProxy(raw, kind, flag, group, options)
+    local proxy = {
+        _raw = raw,
+        _group = group,
+        _changed = {},
+        _options = options,
+        _multi = options.Multi == true,
+        Type = kind,
+        Flag = flag,
+        Text = options.Text or options.Title or flag,
+    }
+    local function getValue()
+        if proxy._multi then return fromNativeMulti(raw.Value) end
+        return raw.Value
+    end
+    local function setValue(value, silent)
+        if proxy._multi then value = toNativeMulti(value) end
+        if type(raw.Set) == "function" then return raw:Set(value, silent == true) end
+        raw.Value = value
+        fireChanged(proxy, getValue())
+        return true
+    end
+    function proxy:SetValue(value, silent)
+        return setValue(value, silent)
+    end
+    function proxy:Set(value, silent)
+        return setValue(value, silent)
+    end
+    function proxy:GetValue()
+        return getValue()
+    end
+    function proxy:Get()
+        return getValue()
+    end
+    function proxy:OnChanged(callback)
+        if type(callback) == "function" then self._changed[#self._changed + 1] = callback end
+        return self
+    end
+    function proxy:SetVisible(visible)
+        if raw._row then raw._row.Visible = visible == true end
+        return self
+    end
+    function proxy:SetDisabled(disabled)
+        if type(raw.SetDisabled) == "function" then
+            return raw:SetDisabled(disabled == true)
+        end
+        raw.Disabled = disabled == true
+        if raw._row then raw._row:SetAttribute("EterniumUI_Disabled", raw.Disabled) end
+        return true
+    end
+    function proxy:SetEnabled(enabled)
+        return self:SetDisabled(not enabled)
+    end
+    function proxy:IsDisabled()
+        return raw.Disabled == true
+    end
+    function proxy:SetText(value)
+        if type(raw.Set) == "function" then raw:Set(stripMarkup(value)) end
+        if raw._titleLabel and raw._titleLabel:IsA("TextLabel") then raw._titleLabel.Text = stripMarkup(value) end
+        return self
+    end
+    function proxy:SetTitle(value)
+        if type(raw.SetTitle) == "function" then raw:SetTitle(stripMarkup(value)) end
+        return self
+    end
+    function proxy:SetValues(values)
+        if type(raw.SetValues) == "function" then raw:SetValues(values) end
+        self._options.Values = values
+        return self
+    end
+    function proxy:AddValues(values)
+        local merged = {}
+        local current = type(raw.getValues) == "function" and raw.getValues() or self._options.Values or {}
+        for _, value in ipairs(current) do merged[#merged + 1] = value end
+        if type(values) ~= "table" then values = { values } end
+        for _, value in ipairs(values) do
+            if not table.find(merged, value) then merged[#merged + 1] = value end
+        end
+        return self:SetValues(merged)
+    end
+    function proxy:SetDisabledValues(values)
+        self._disabledValues = values
+        return self
+    end
+    function proxy:AddColorPicker(name, pickerOptions)
+        return group:AddColorPicker(name, pickerOptions)
+    end
+    function proxy:AddButton(buttonOptions)
+        return group:AddButton(buttonOptions)
+    end
+    function proxy:Fire()
+        if type(raw.Fire) == "function" then return raw:Fire() end
+    end
+    setmetatable(proxy, {
+        __index = function(self, key)
+            if key == "Value" then return getValue() end
+            if key == "Default" then
+                if self._multi then return fromNativeMulti(raw.Default) end
+                return raw.Default
+            end
+            if key == "Values" then
+                if type(raw.getValues) == "function" then return raw.getValues() end
+                return options.Values
+            end
+            if key == "Disabled" then return raw.Disabled end
+            if key == "Mode" or key == "Modifiers" then return raw[key] end
+            return raw[key]
+        end,
+        __newindex = function(self, key, value)
+            if key == "Value" then setValue(value, true); return end
+            raw[key] = value
+        end,
+    })
+    if type(raw.Set) == "function" then
+        local originalSet = raw.Set
+        raw.Set = function(element, value, silent, ...)
+            local result = originalSet(element, proxy._multi and toNativeMulti(value) or value, silent, ...)
+            return result
+        end
+    end
+    if type(raw.Set) == "function" and kind ~= "Button" then
+        local originalCallback = options.Callback
+        if type(originalCallback) == "function" then
+            proxy._originalCallback = originalCallback
+        end
+    end
+    if flag then
+        Library.Options[flag] = proxy
+        if kind == "Toggle" then Library.Toggles[flag] = proxy end
+    end
+    if group then group:_Track(proxy) end
+    return proxy
+end
+local function registerNativeControl(group, nativeMethod, kind, id, suppliedOptions)
+    local options = type(id) == "table" and table.clone(id) or table.clone(type(suppliedOptions) == "table" and suppliedOptions or {})
+    local flag = type(id) == "string" and id or options.Flag or options.Id
+    local title = options.Title or options.Text or (type(id) == "string" and id) or kind
+    local callback = options.Callback or options.Func
+    local multi = options.Multi == true
+    local proxy
+    if nativeMethod == "AddDropdown" and multi then
+        options.Default = toNativeMulti(options.Default)
+    elseif nativeMethod == "AddDropdown" and type(options.Default) == "number" and type(options.Values) == "table" then
+        options.Default = options.Values[options.Default]
+    end
+    local nativeOptions = {
+        Title = stripMarkup(title),
+        Description = stripMarkup(options.Description or options.Tooltip or ""),
+        Flag = flag,
+        Default = options.Default,
+        Min = options.Min,
+        Max = options.Max,
+        Step = options.Step or options.Increment or (type(options.Rounding) == "number" and 10 ^ -options.Rounding) or 1,
+        Values = options.Values or options.Options,
+        Multi = multi,
+        Searchable = options.Searchable,
+        Placeholder = options.Placeholder,
+        ClearTextOnFocus = options.ClearTextOnFocus,
+        ButtonText = options.ButtonText or "Run",
+        Disabled = options.Disabled == true,
+        TranslateValues = false,
+        Callback = function(value, ...)
+            local publicValue = multi and fromNativeMulti(value) or value
+            if type(callback) == "function" then callback(publicValue, ...) end
+            if proxy then fireChanged(proxy, publicValue, ...) end
+        end,
+    }
+    if nativeMethod == "AddButton" then
+        nativeOptions.Callback = function(...)
+            if type(callback) == "function" then callback(...) end
+        end
+    end
+    if nativeMethod == "AddSlider" and nativeOptions.Step <= 0 then nativeOptions.Step = 1 end
+    local raw
+    if nativeMethod == "AddButton" then
+        raw = group._tab:AddButton(nativeOptions)
+    elseif nativeMethod == "AddDropdown" then
+        raw = group._tab:AddDropdown(nativeOptions)
+    elseif nativeMethod == "AddToggle" then
+        raw = group._tab:AddToggle(nativeOptions)
+    elseif nativeMethod == "AddSlider" then
+        raw = group._tab:AddSlider(nativeOptions)
+    elseif nativeMethod == "AddInput" then
+        raw = group._tab:AddInput(nativeOptions)
+    elseif nativeMethod == "AddColorPicker" then
+        raw = group._tab:AddColorPicker(nativeOptions)
+    elseif nativeMethod == "AddKeyPicker" then
+        nativeOptions.OnTriggered = options.OnTriggered or callback
+        nativeOptions.Default = options.Default or Enum.KeyCode.RightShift
+        raw = group._tab:AddKeybind(nativeOptions)
+    else
+        return nil
+    end
+    local kindName = kind
+    proxy = makeControlProxy(raw, kindName, flag, group, options)
+    if nativeMethod == "AddButton" then Library.Buttons[#Library.Buttons + 1] = proxy end
+    group._lastCreated = proxy
+    return proxy
+end
+local GroupMethods = {}
+local function dependencyMatches(control, expected)
+    if not control then return false end
+    local actual = control.Value
+    if type(actual) == "table" and type(expected) ~= "table" then
+        return actual[expected] == true or table.find(actual, expected) ~= nil
+    end
+    return actual == expected
+end
+local function makeGroup(tabProxy, title, inheritedDependencies, isDependency)
+    local group = {
+        _tab = tabProxy._native,
+        _tabProxy = tabProxy,
+        _controls = {},
+        _dependencies = inheritedDependencies and table.clone(inheritedDependencies) or {},
+        _section = nil,
+        _isDependency = isDependency == true,
+        _lastCreated = nil,
+    }
+    if title and title ~= "" then
+        group._section = group._tab:AddSection({ Title = stripMarkup(title) })
+    end
+    function group:_Track(control)
+        self._controls[#self._controls + 1] = control
+        self:_RefreshDependencies()
+    end
+    function group:_RefreshDependencies()
+        local visible = true
+        for _, dependency in ipairs(self._dependencies) do
+            if not dependencyMatches(dependency[1], dependency[2]) then
+                visible = false
+                break
+            end
+        end
+        if self._section and self._section._row then self._section._row.Visible = visible end
+        for _, control in ipairs(self._controls) do control:SetVisible(visible) end
+    end
+    function group:SetupDependencies(dependencies)
+        if type(dependencies) == "table" then
+            for _, dependency in ipairs(dependencies) do
+                if type(dependency) == "table" and dependency[1] then
+                    self._dependencies[#self._dependencies + 1] = { dependency[1], dependency[2] }
+                    if type(dependency[1].OnChanged) == "function" then
+                        dependency[1]:OnChanged(function() self:_RefreshDependencies() end)
+                    end
+                end
+            end
+        end
+        self:_RefreshDependencies()
+        return self
+    end
+    function group:AddDependencyBox()
+        local dependencies = table.clone(self._dependencies)
+        local child = makeGroup(tabProxy, "Additional settings", dependencies, true)
+        tabProxy._groups[#tabProxy._groups + 1] = child
+        return child
+    end
+    function group:AddToggle(id, options) return registerNativeControl(self, "AddToggle", "Toggle", id, options) end
+    function group:AddButton(id, options) return registerNativeControl(self, "AddButton", "Button", id, options) end
+    function group:AddSlider(id, options) return registerNativeControl(self, "AddSlider", "Slider", id, options) end
+    function group:AddDropdown(id, options) return registerNativeControl(self, "AddDropdown", "Dropdown", id, options) end
+    function group:AddInput(id, options) return registerNativeControl(self, "AddInput", "Input", id, options) end
+    function group:AddColorPicker(id, options) return registerNativeControl(self, "AddColorPicker", "ColorPicker", id, options) end
+    function group:AddKeyPicker(id, options) return registerNativeControl(self, "AddKeyPicker", "KeyPicker", id, options) end
+    function group:AddDivider(titleText)
+        if titleText and titleText ~= "" then
+            local section = self._tab:AddSection({ Title = stripMarkup(titleText) })
+            local proxy = { _raw = section }
+            function proxy:SetVisible(visible) if section._row then section._row.Visible = visible == true end end
+            self:_Track(proxy)
+            return proxy
+        end
+        local raw = self._tab:AddDivider()
+        local proxy = { _raw = raw }
+        function proxy:SetVisible(visible) if raw._row then raw._row.Visible = visible == true end end
+        self:_Track(proxy)
+        return proxy
+    end
+    function group:AddLabel(id, options)
+        local flag
+        local text
+        if type(id) == "table" then
+            options = id
+            text = options.Text or options.Title or options.Content or ""
+        elseif type(options) == "table" then
+            flag = id
+            text = options.Text or options.Title or options.Content or id or ""
+        else
+            text = id or ""
+        end
+        local raw = self._tab:AddLabel(stripMarkup(text))
+        local proxy = { _raw = raw, _row = raw._row, _group = self, Type = "Label", Flag = flag }
+        function proxy:SetText(value)
+            raw:Set(stripMarkup(value))
+            return self
+        end
+        function proxy:Set(value) return self:SetText(value) end
+        function proxy:SetVisible(visible)
+            if raw._row then raw._row.Visible = visible == true end
+            return self
+        end
+        function proxy:AddColorPicker(name, pickerOptions)
+            return self._group:AddColorPicker(name, pickerOptions)
+        end
+        setmetatable(proxy, { __index = function(_, key) return raw[key] end })
+        if flag then Library.Labels[flag] = proxy end
+        if self._section then self:_Track(proxy) end
+        return proxy
+    end
+    function group:AddParagraph(id, options)
+        local data = type(id) == "table" and id or (type(options) == "table" and options or { Content = id })
+        local raw = self._tab:AddParagraph({ Title = stripMarkup(data.Title or data.Text or ""), Content = stripMarkup(data.Content or data.Description or "") })
+        local proxy = { _raw = raw, _row = raw._row, _group = self }
+        function proxy:Set(value) raw:Set(stripMarkup(value)) end
+        function proxy:SetText(value) raw:Set(stripMarkup(value)) end
+        function proxy:SetVisible(value) if raw._row then raw._row.Visible = value == true end end
+        if self._section then self:_Track(proxy) end
+        return proxy
+    end
+    function group:AddImage(id, options)
+        options = type(options) == "table" and options or {}
+        local raw = self._tab:AddBanner({
+            Image = options.Image,
+            Height = options.Height or 120,
+            Title = options.Title,
+            SubTitle = options.SubTitle,
+        })
+        local proxy = { _raw = raw, _row = raw._holder, _group = self }
+        function proxy:SetVisible(value) if raw._holder then raw._holder.Visible = value == true end end
+        function proxy:SetText(value) if type(raw.SetTitle) == "function" then raw:SetTitle(stripMarkup(value)) end end
+        if self._section then self:_Track(proxy) end
+        return proxy
+    end
+    function group:AddTabbox(titleText)
+        local parentTitle = titleText or "Options"
+        local tabbox = { _group = self, _tabs = {} }
+        function tabbox:AddTab(tabTitle, icon)
+            local child = makeGroup(tabProxy, tabTitle or (parentTitle .. " " .. tostring(#self._tabs + 1)), self._group._dependencies, false)
+            self._tabs[#self._tabs + 1] = child
+            tabProxy._groups[#tabProxy._groups + 1] = child
+            return child
+        end
+        return tabbox
+    end
+    group.AddLeftTabbox = group.AddTabbox
+    group.AddRightTabbox = group.AddTabbox
+    function group:AddLeftGroupbox(titleText) return makeGroup(tabProxy, titleText, self._dependencies, false) end
+    function group:AddRightGroupbox(titleText) return makeGroup(tabProxy, titleText, self._dependencies, false) end
+    function group:Resize() return true end
+    return setmetatable(group, { __index = GroupMethods })
+end
+function GroupMethods:AddTab(titleText, icon)
+    local child = makeGroup(self._tabProxy, titleText or "Options", self._dependencies, false)
+    self._tabProxy._groups[#self._tabProxy._groups + 1] = child
+    return child
+end
+local function makeTabProxy(nativeTab)
+    local proxy = { _native = nativeTab, _groups = {}, Groupboxes = {} }
+    function proxy:AddLeftGroupbox(title, icon)
+        local group = makeGroup(self, title, nil, false)
+        self._groups[#self._groups + 1] = group
+        self.Groupboxes[#self.Groupboxes + 1] = group
+        return group
+    end
+    proxy.AddRightGroupbox = proxy.AddLeftGroupbox
+    function proxy:AddLeftTabbox(title)
+        local group = makeGroup(self, title or "Options", nil, false)
+        self._groups[#self._groups + 1] = group
+        self.Groupboxes[#self.Groupboxes + 1] = group
+        return group:AddTabbox(title)
+    end
+    proxy.AddRightTabbox = proxy.AddLeftTabbox
+    function proxy:AddDependencyBox()
+        local group = makeGroup(self, "Additional settings", nil, true)
+        self._groups[#self._groups + 1] = group
+        self.Groupboxes[#self.Groupboxes + 1] = group
+        return group
+    end
+    function proxy:AddSection(title) return self._native:AddSection({ Title = stripMarkup(title) }) end
+    function proxy:AddDivider(title)
+        local group = makeGroup(self, nil, nil, false)
+        local result = group:AddDivider(title)
+        self._groups[#self._groups + 1] = group
+        return result
+    end
+    function proxy:AddLabel(...) return makeGroup(self, nil, nil, false):AddLabel(...) end
+    function proxy:AddParagraph(...) return makeGroup(self, nil, nil, false):AddParagraph(...) end
+    function proxy:AddToggle(...) return makeGroup(self, nil, nil, false):AddToggle(...) end
+    function proxy:AddButton(...) return makeGroup(self, nil, nil, false):AddButton(...) end
+    function proxy:AddSlider(...) return makeGroup(self, nil, nil, false):AddSlider(...) end
+    function proxy:AddDropdown(...) return makeGroup(self, nil, nil, false):AddDropdown(...) end
+    function proxy:AddInput(...) return makeGroup(self, nil, nil, false):AddInput(...) end
+    function proxy:AddColorPicker(...) return makeGroup(self, nil, nil, false):AddColorPicker(...) end
+    function proxy:AddKeyPicker(...) return makeGroup(self, nil, nil, false):AddKeyPicker(...) end
+    function proxy:AddImage(...) return makeGroup(self, nil, nil, false):AddImage(...) end
+    return proxy
+end
+function Library:CreateWindow(options)
+    options = options or {}
+    NativeWindow = EterniumUI:CreateWindow({
+        Name = "Eternium",
+        SubTitle = "by Coolio",
+        Size = UDim2.fromOffset(640, 560),
+        MinimizeKey = Enum.KeyCode.RightShift,
+        ConfigId = "Eternium",
+        AutoLoad = true,
+        NotifyPosition = "BottomRight",
+        SearchEnabled = false,
+        Theme = options.Theme,
+    })
+    assert(NativeWindow, "EterniumUI could not create the FTAP window")
+    NativeWindow.MainFrame = NativeWindow.Frame
+    function NativeWindow:GetSidebarWidth()
+        return self._legacySidebarWidth or 178
+    end
+    function NativeWindow:SetSidebarWidth(width)
+        self._legacySidebarWidth = tonumber(width) or self._legacySidebarWidth or 178
+        return true
+    end
+    function NativeWindow:SetCornerRadius(radius)
+        Library.CornerRadius = tonumber(radius) or Library.CornerRadius
+        return true
+    end
+    function NativeWindow:AddDialog(id, dialogOptions)
+        dialogOptions = dialogOptions or {}
+        EterniumUI:Notify({
+            Title = stripMarkup(dialogOptions.Title or "Eternium"),
+            Content = stripMarkup(dialogOptions.Description or ""),
+            Style = "Warning",
+            Duration = 5,
+        })
+        return true
+    end
+    local nativeAddTab = NativeWindow.AddTab
+    function NativeWindow:AddTab(title, icon)
+        if type(title) == "table" then
+            icon = title.Icon
+            title = title.Title
+        end
+        local nativeTab = nativeAddTab(self, { Title = stripMarkup(title or "Tab"), Icon = icon })
+        local proxy = makeTabProxy(nativeTab)
+        Library.Tabs[#Library.Tabs + 1] = proxy
+        return proxy
+    end
+    return NativeWindow
+end
+function Library:GiveSignal(connection)
+    if connection then self.Signals[#self.Signals + 1] = connection end
+    return connection
+end
+function Library:OnUnload(callback)
+    if type(callback) == "function" then self.UnloadSignals[#self.UnloadSignals + 1] = callback end
+    return callback
+end
+function Library:Notify(options)
+    options = options or {}
+    return EterniumUI:Notify({
+        Title = stripMarkup(options.Title or "Eternium"),
+        Content = stripMarkup(options.Content or options.Description or options.Text or ""),
+        Duration = options.Duration or options.Time or 3,
+        Style = options.Style or "Info",
+    })
+end
+function Library:SetDPIScale(value)
+    if NativeWindow and NativeWindow.SetScale then
+        return NativeWindow:SetScale(math.clamp((tonumber(value) or 100) / 100, 0.8, 1.2))
+    end
+end
+function Library:SetNotifySide(value)
+    return true
+end
+function Library:ChangeCursorIcon(value)
+    self.CursorIcon = value
+    return true
+end
+function Library:ChangeCursorIconSize(value)
+    self.CursorIconSize = value
+    return true
+end
+function Library:ResetCursorIcon()
+    self.CursorIcon = nil
+    self.CursorIconSize = nil
+    return true
+end
+function Library:AddDraggableLabel(text)
+    local gui = ensureOverlay()
+    local label = Instance.new("TextLabel")
+    label.Name = "EterniumDraggableLabel"
+    label.AnchorPoint = Vector2.new(0.5, 0.5)
+    label.Position = UDim2.fromScale(0.5, 0.8)
+    label.Size = UDim2.fromOffset(240, 30)
+    label.BackgroundColor3 = Color3.fromRGB(26, 27, 31)
+    label.BackgroundTransparency = 0.08
+    label.BorderSizePixel = 0
+    label.Font = Enum.Font.GothamMedium
+    label.TextSize = 13
+    label.TextColor3 = Color3.fromRGB(242, 243, 245)
+    label.Text = stripMarkup(text)
+    label.Visible = true
+    label.Parent = gui
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = label
+    local proxy = { Label = label }
+    function proxy:SetVisible(value) label.Visible = value == true end
+    function proxy:SetText(value) label.Text = stripMarkup(value) end
+    function proxy:Destroy() if label.Parent then label:Destroy() end end
+    return proxy
+end
+function Library:AddDraggableButton(text, callback)
+    local gui = ensureOverlay()
+    local button = Instance.new("TextButton")
+    button.Name = "EterniumDraggableButton"
+    button.Size = UDim2.fromOffset(120, 38)
+    button.Position = UDim2.new(0.5, -60, 0.7, 0)
+    button.BackgroundColor3 = Color3.fromRGB(26, 27, 31)
+    button.TextColor3 = Color3.fromRGB(242, 243, 245)
+    button.Font = Enum.Font.GothamMedium
+    button.TextSize = 13
+    button.Text = stripMarkup(text)
+    button.AutoButtonColor = false
+    button.BorderSizePixel = 0
+    button.Parent = gui
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = button
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(70, 72, 79)
+    stroke.Transparency = 0.2
+    stroke.Parent = button
+    button.Activated:Connect(function()
+        if type(callback) == "function" then pcall(callback) end
+    end)
+    local dragging = false
+    local dragStart, startPosition
+    button.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPosition = button.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            button.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
+    end)
+    local proxy = { Button = button }
+    function proxy:Destroy() if button.Parent then button:Destroy() end end
+    ActiveDraggables[#ActiveDraggables + 1] = proxy
+    return proxy
+end
+function Library:Unload()
+    if self.Unloaded then return end
+    self.Unloaded = true
+    for index = #self.UnloadSignals, 1, -1 do
+        pcall(self.UnloadSignals[index])
+    end
+    for index = #self.Signals, 1, -1 do
+        local connection = self.Signals[index]
+        if connection and connection.Connected then pcall(function() connection:Disconnect() end) end
+    end
+    for index = #ActiveDraggables, 1, -1 do
+        pcall(function() ActiveDraggables[index]:Destroy() end)
+    end
+    if OverlayGui and OverlayGui.Parent then OverlayGui:Destroy() end
+    pcall(function() EterniumUI:Destroy() end)
+end
+Library.ScreenGui = {
+    QueryDescendants = function(_, className)
+        local result = {}
+        if NativeWindow and NativeWindow.Frame then
+            for _, item in ipairs(NativeWindow.Frame:GetDescendants()) do
+                if item:IsA(className) then result[#result + 1] = item end
+            end
+        end
+        if OverlayGui and OverlayGui.Parent then
+            for _, item in ipairs(OverlayGui:GetDescendants()) do
+                if item:IsA(className) then result[#result + 1] = item end
+            end
+        end
+        return result
+    end,
+}
+local environment = type(getgenv) == "function" and getgenv() or _G
+environment.EterniumUI = EterniumUI
+EterniumUI._EterniumShutdown = function()
+    return EterniumUI:Destroy()
+end
+return Library

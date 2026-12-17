@@ -136,7 +136,7 @@ MiscTab:AddButton({ Title = "Server Hop", Description = "Join a populated public
         local minPlayers = 6
         while pageCount < maxPages and not hubClosing do
             local url = string.format(
-                "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100&cursor=%s",
+                "https://games.roblox.com/v1/Games/%d/servers/Public?sortOrder=Asc&limit=100&cursor=%s",
                 placeId,
                 HttpService:UrlEncode(cursor)
             )

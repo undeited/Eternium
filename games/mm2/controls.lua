@@ -627,7 +627,7 @@ ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this 
 end })
 ServerTab:AddButton({ Title = "Server Hop", Description = "Join the smallest available server", ButtonText = "Hop", Callback = function()
     local ok, result = pcall(function()
-        local url = "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+        local url = "https://games.roblox.com/v1/Games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
         return HttpService:JSONDecode(game:HttpGet(url))
     end)
     if not ok or not result or not result.data then

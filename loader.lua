@@ -1,11 +1,11 @@
 local GameScripts = {
     [142823291] = {
         Name = "Murder Mystery 2",
-        Url = "https://raw.githubusercontent.com/undeited/Eternium/refs/heads/main/games/mm2.lua",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua",
     },
     [6961824067] = {
-        Name = "Fling Things and People",
-        Url = "https://raw.githubusercontent.com/undeited/Eternium/refs/heads/main/games/ftap.lua",
+        Name = "FTAP",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/ftap.lua",
     },
 }
 
