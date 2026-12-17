@@ -11948,7 +11948,7 @@ EterniumWindow._EterniumMiscTab = EterniumWindow:AddTab({ Title = "Misc", Icon =
 local ServerTab = EterniumWindow:AddTab({ Title = "Server", Icon = "globe" })
 local EmotesTab = EterniumWindow:AddTab({ Title = "Emotes", Icon = "star" })
 
-(function()
+;(function()
 local TrollTab = EterniumWindow._EterniumTrollTab
 local MiscTab = EterniumWindow._EterniumMiscTab
 TrollTab:AddSection({ Title = "Role Fling" })
