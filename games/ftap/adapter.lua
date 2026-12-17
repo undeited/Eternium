@@ -287,7 +287,7 @@ local function dependencyMatches(control, expected)
     end
     return actual == expected
 end
-local function makeGroup(tabProxy, title, inheritedDependencies, isDependency)
+local function makeGroup(tabProxy, title, inheritedDependencies, isDependency, icon)
     local group = {
         _tab = tabProxy._native,
         _tabProxy = tabProxy,
@@ -298,7 +298,7 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency)
         _lastCreated = nil,
     }
     if title and title ~= "" then
-        group._section = group._tab:AddSection({ Title = stripMarkup(title) })
+        group._section = group._tab:AddSection({ Title = stripMarkup(title), Icon = icon })
     end
     function group:_Track(control)
         self._controls[#self._controls + 1] = control
@@ -415,7 +415,7 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency)
         local parentTitle = titleText or "Options"
         local tabbox = { _group = self, _tabs = {} }
         function tabbox:AddTab(tabTitle, icon)
-            local child = makeGroup(tabProxy, tabTitle or (parentTitle .. " " .. tostring(#self._tabs + 1)), self._group._dependencies, false)
+            local child = makeGroup(tabProxy, tabTitle or (parentTitle .. " " .. tostring(#self._tabs + 1)), self._group._dependencies, false, icon)
             self._tabs[#self._tabs + 1] = child
             tabProxy._groups[#tabProxy._groups + 1] = child
             return child
@@ -424,20 +424,20 @@ local function makeGroup(tabProxy, title, inheritedDependencies, isDependency)
     end
     group.AddLeftTabbox = group.AddTabbox
     group.AddRightTabbox = group.AddTabbox
-    function group:AddLeftGroupbox(titleText) return makeGroup(tabProxy, titleText, self._dependencies, false) end
+    function group:AddLeftGroupbox(titleText, icon) return makeGroup(tabProxy, titleText, self._dependencies, false, icon) end
     function group:AddRightGroupbox(titleText) return makeGroup(tabProxy, titleText, self._dependencies, false) end
     function group:Resize() return true end
     return setmetatable(group, { __index = GroupMethods })
 end
 function GroupMethods:AddTab(titleText, icon)
-    local child = makeGroup(self._tabProxy, titleText or "Options", self._dependencies, false)
+    local child = makeGroup(self._tabProxy, titleText or "Options", self._dependencies, false, icon)
     self._tabProxy._groups[#self._tabProxy._groups + 1] = child
     return child
 end
 local function makeTabProxy(nativeTab)
     local proxy = { _native = nativeTab, _groups = {}, Groupboxes = {} }
     function proxy:AddLeftGroupbox(title, icon)
-        local group = makeGroup(self, title, nil, false)
+        local group = makeGroup(self, title, nil, false, icon)
         self._groups[#self._groups + 1] = group
         self.Groupboxes[#self.Groupboxes + 1] = group
         return group
@@ -480,12 +480,14 @@ function Library:CreateWindow(options)
     NativeWindow = EterniumUI:CreateWindow({
         Name = "Eternium",
         SubTitle = "by Coolio",
-        Size = UDim2.fromOffset(640, 560),
+        Size = UDim2.fromOffset(760, 560),
+        TwoColumns = true,
+        Layout = { PagePadding = 18, ColumnGap = 18, MinColumnWidth = 230 },
         MinimizeKey = Enum.KeyCode.RightShift,
-        ConfigId = "Eternium",
+        ConfigId = "Eternium_FTAP",
         AutoLoad = true,
         NotifyPosition = "BottomRight",
-        SearchEnabled = false,
+        SearchEnabled = true,
         Theme = options.Theme,
     })
     assert(NativeWindow, "EterniumUI could not create the FTAP window")

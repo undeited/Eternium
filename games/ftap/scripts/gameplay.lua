@@ -3177,60 +3177,6 @@ Escape Timer: %*]]
 		}
 
 		do
-			local Greetings = tbl15.Home:AddLeftGroupbox("Greetings", "chess-queen")
-			local thumbnail = string.format("rbxthumb://type=AvatarBust&id=%d&w=180&h=180", localPlayer.UserId)
-			local avatar = Greetings:AddImage("MyIcon", {
-				Image = thumbnail,
-				Height = 180,
-				Color = Color3.new(1, 1, 1),
-				Transparency = 0,
-				BackgroundTransparency = 1,
-				ScaleType = Enum.ScaleType.Fit,
-			})
-
-			task.spawn(function()
-				local holder = avatar and avatar.Holder
-				local image = holder and holder:FindFirstChildWhichIsA("ImageLabel", true)
-				if not image then return end
-				for attempt = 1, 6 do
-					if flag11 or avatar.Destroyed or not image.Parent then return end
-					local ok, content, ready = pcall(function()
-						return Players:GetUserThumbnailAsync(localPlayer.UserId, Enum.ThumbnailType.AvatarBust, Enum.ThumbnailSize.Size180x180)
-					end)
-					if flag11 or avatar.Destroyed or not image.Parent then return end
-					if ok and ready and type(content) == "string" and content ~= "" then
-						image.Image = content
-						image.ImageColor3 = Color3.new(1, 1, 1)
-						image.ImageTransparency = 0
-						image.ImageRectOffset = Vector2.zero
-						image.ImageRectSize = Vector2.zero
-						avatar.Image = content
-					end
-					task.wait(math.min(attempt * 0.5, 2))
-					if flag11 or avatar.Destroyed or not image.Parent then return end
-					if image.IsLoaded then return end
-				end
-				if not flag11 and image.Parent then
-					image.Image = thumbnail
-					avatar.Image = thumbnail
-				end
-			end)
-
-			local hour = tonumber(os.date("%H")) or 12
-			local greeting = "Night"
-			if hour >= 5 and hour < 12 then
-				greeting = "Morning"
-			elseif hour >= 12 and hour < 17 then
-				greeting = "Afternoon"
-			elseif hour >= 17 and hour < 21 then
-				greeting = "Evening"
-			end
-			Greetings:AddLabel({ Text = ("%s, <b>%s</b> "):format(greeting, localPlayer.DisplayName), DoesWrap = true })
-			Greetings:AddDivider()
-			Greetings:AddLabel({ Text = "Welcome to <b><font color=\"#b0c4ff\">Eternium</font></b>", DoesWrap = true })
-		end
-
-		do
 			local Statistics = tbl15.Home:AddRightGroupbox("Statistics", "chart-no-axes-combined")
 			Statistics:AddLabel("CurrentTime", { Text = "Current time: 00:00", DoesWrap = true })
 			Statistics:AddLabel("TogglesCurrentlyOn", { Text = "Toggles currently enabled: 0", DoesWrap = true })

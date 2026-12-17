@@ -1102,6 +1102,28 @@ local EterniumUI_IconAliases = {
     home = "house", edit = "pencil", refresh = "refresh-cw", sliders = "sliders-horizontal",
     warning = "triangle-alert", unlock = "lock-open", error = "circle-x", success = "circle-check",
 }
+local EterniumUI_IconGlyphs = {
+    house = "⌂", crosshair = "◎", palette = "◉", eye = "◉", badge = "⬡", ["trending-up"] = "↗",
+    zap = "ϟ", navigation = "➤", users = "♟", globe = "◎", star = "★",
+    ["sliders-horizontal"] = "☷", info = "ⓘ", spline = "⌁", package = "▣",
+    ["flask-conical"] = "⚗", ["toggle-right"] = "◉", settings = "⚙",
+    ["person-standing"] = "♙", hand = "✋", shield = "⬡", ["venetian-mask"] = "◈",
+    shapes = "◇", funnel = "▽", ["scroll-text"] = "▤", ["volume-2"] = "♫",
+    ["dollar-sign"] = "$", ["circle-user-round"] = "◉", dock = "▥",
+    ["circle-slash"] = "⊘", tornado = "≋", group = "♟", ["file-image"] = "▧",
+    ["flask-conical"] = "⚗", ["hand-grab"] = "✊", ["cloudy"] = "☁",
+    ["radio-tower"] = "⌁", ["brick-wall-shield"] = "▦", ["shield-check"] = "✓",
+    ["shield-user"] = "♙", skull = "☠", table = "▦", user = "♙", bot = "▣",
+    camera = "▣", monitor = "▣", cpu = "▦", wrench = "⚒", anchor = "⚓",
+    apple = "●", ["audio-lines"] = "♫", ["bell-ring"] = "♧", bolt = "ϟ",
+    bomb = "✹", drama = "◈", salad = "❋", scroll = "▤", airplay = "▣",
+    ["chart-no-axes-combined"] = "▥", ["dollar-sign"] = "$",
+}
+local function EterniumUI_IconGlyph(icon)
+    if type(icon) ~= "string" then return "•" end
+    local name = icon:lower():gsub("^lucide:", ""):gsub(" ", "-")
+    return EterniumUI_IconGlyphs[name] or "•"
+end
 local EterniumUI_IconState, EterniumUI_IconTask = "idle", nil
 local EterniumUI_IconWatchers = setmetatable({}, { __mode = "k" })
 
@@ -1160,6 +1182,24 @@ local function EterniumUI_CreateIcon(parent, icon, size)
     img.Parent = parent
     if type(icon) == "string" and not icon:match("^rbxassetid://%d+$") then EterniumUI_LoadIconList() end
     EterniumUI_SetIconImage(img, icon)
+    if type(icon) == "string" and not EterniumUI_ResolveIcon(icon) then
+        img.BackgroundTransparency = 1
+        local glyph = Instance.new("TextLabel")
+        glyph.Name = "EterniumUI_IconGlyph"
+        glyph.BackgroundTransparency = 1
+        glyph.Size = UDim2.fromScale(1, 1)
+        glyph.Position = UDim2.fromScale(0, 0)
+        glyph.Font = Enum.Font.GothamMedium
+        glyph.Text = EterniumUI_IconGlyph(icon)
+        glyph.TextSize = math.max(12, (size or 16) - 1)
+        glyph.TextColor3 = img.ImageColor3
+        glyph.TextXAlignment = Enum.TextXAlignment.Center
+        glyph.TextYAlignment = Enum.TextYAlignment.Center
+        glyph.Parent = img
+        img:GetPropertyChangedSignal("ImageColor3"):Connect(function()
+            if glyph.Parent then glyph.TextColor3 = img.ImageColor3 end
+        end)
+    end
     if icon == "chevron-down" or icon == "search" then
         local fallback = Instance.new("Frame")
         fallback.Name = "EterniumUI_IconFallback"
@@ -6704,8 +6744,17 @@ function EterniumUI:CreateWindow(options)
                 EterniumUI_RegTrans(separator, 1)
 
                 local t = Instance.new("TextLabel")
-                t.Size = UDim2.new(1, -50, 1, 0)
-                t.Position = UDim2.new(0, 14, 0, 0)
+                local sectionIcon
+                if o.Icon then
+                    sectionIcon = EterniumUI_CreateIcon(holder, o.Icon, 15)
+                    sectionIcon.Position = UDim2.new(0, 14, 0.5, -7)
+                    sectionIcon.ImageColor3 = EterniumUI_Theme.TextDim
+                    t.Size = UDim2.new(1, -72, 1, 0)
+                    t.Position = UDim2.new(0, 38, 0, 0)
+                else
+                    t.Size = UDim2.new(1, -50, 1, 0)
+                    t.Position = UDim2.new(0, 14, 0, 0)
+                end
                 t.BackgroundTransparency = 1
                 t.Text = EterniumUI_TranslateText(o.Title)
                 t.Font = EterniumUI_Brand.Font

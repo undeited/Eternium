@@ -1,10 +1,12 @@
 local EterniumWindow = EterniumUI:CreateWindow({
     Name = "Eternium",
-    SearchEnabled = false,
+    SearchEnabled = true,
     SubTitle = "by Coolio",
-    Size = UDim2.fromOffset(640, 560),
+    Size = UDim2.fromOffset(760, 560),
+    TwoColumns = true,
+    Layout = { PagePadding = 18, ColumnGap = 18, MinColumnWidth = 230 },
     MinimizeKey = Enum.KeyCode.RightShift,
-    ConfigId = "Eternium",
+    ConfigId = "Eternium_MM2",
     AutoLoad = true,
     NotifyPosition = "BottomRight",
 })
@@ -17,8 +19,8 @@ local FarmTab = EterniumWindow:AddTab({ Title = "Farm", Icon = "trending-up" })
 local MovementTab = EterniumWindow:AddTab({ Title = "Movement", Icon = "zap" })
 local TeleportTab = EterniumWindow:AddTab({ Title = "Teleport", Icon = "navigation" })
 local PlayersTab = EterniumWindow:AddTab({ Title = "Players", Icon = "users" })
-EterniumWindow._EterniumTrollTab = EterniumWindow:AddTab({ Title = "Troll", Icon = "zap" })
-EterniumWindow._EterniumMiscTab = EterniumWindow:AddTab({ Title = "Misc", Icon = "sliders" })
+EterniumWindow._EterniumTrollTab = EterniumWindow:AddTab({ Title = "Troll", Icon = "drama" })
+EterniumWindow._EterniumMiscTab = EterniumWindow:AddTab({ Title = "Misc", Icon = "settings" })
 local ServerTab = EterniumWindow:AddTab({ Title = "Server", Icon = "globe" })
 local EmotesTab = EterniumWindow:AddTab({ Title = "Emotes", Icon = "star" })
 
