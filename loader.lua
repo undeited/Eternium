@@ -3,6 +3,10 @@ local GameScripts = {
         Name = "Murder Mystery 2",
         Url = "https://raw.githubusercontent.com/undeited/Eternium/refs/heads/main/games/mm2.lua",
     },
+    [6961824067] = {
+        Name = "Fling Things and People",
+        Url = "https://raw.githubusercontent.com/undeited/Eternium/refs/heads/main/games/ftap.lua",
+    },
 }
 
 local SelectedGame = GameScripts[game.PlaceId]
@@ -45,6 +49,8 @@ local function ShutdownUI(UI)
 
     if type(UI._EterniumShutdown) == "function" then
         pcall(UI._EterniumShutdown)
+    elseif type(UI.Unload) == "function" then
+        pcall(UI.Unload, UI)
     end
 
     if type(UI.Destroy) == "function" then
@@ -135,7 +141,7 @@ end
 
 local ExecuteSuccess, ExecutionResult = pcall(ExecuteScript)
 State.ExecuteFinished = true
-State.UI = ExecutionEnvironment.EterniumUI or ExecutionEnvironment.EazyUI
+State.UI = ExecutionEnvironment.EterniumUI or ExecutionEnvironment.EazyUI or ExecutionEnvironment.Library
 
 if type(ExecutionResult) == "function" then
     State:RegisterCleanup(ExecutionResult)

@@ -7,9 +7,6 @@ local EterniumWindow = EterniumUI:CreateWindow({
     ConfigId = "Eternium",
     AutoLoad = true,
     NotifyPosition = "BottomRight",
-    LoadingTitle = "Eternium",
-    LoadingSubtitle = "Loading...",
-    LoadingDuration = 1.2,
 })
 
 local MainTab = EterniumWindow:AddTab({ Title = "Main", Icon = "house" })

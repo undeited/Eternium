@@ -2882,93 +2882,6 @@ function EterniumUI_Startup.ValidateCachedKey(key, validator)
     return resolved and valid
 end
 
-function EterniumUI_Startup.ShowLoadingScreen(title, subtitle, duration)
-    local gui = Instance.new("ScreenGui")
-    gui.Name = EterniumUI_RandName("Loading")
-    gui.ResetOnSpawn = false
-    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    EterniumUI_InitGui(gui, 300)
-    local card = Instance.new("Frame")
-    card.AnchorPoint = Vector2.new(0.5, 0.5)
-    card.Position = UDim2.new(0.5, 0, 0.5, 0)
-    card.Size = UDim2.fromOffset(460, 170)
-    card.BackgroundColor3 = EterniumUI_Theme.Background
-    card.BorderSizePixel = 0
-    card.Parent = gui
-    EterniumUI_TrackTransientGui(gui, card, 460, 170)
-    EterniumUI_AddRadius(card, "Window")
-    local cardStroke = EterniumUI_AddStroke(card, EterniumUI_Theme.Border)
-    local holder = Instance.new("Frame")
-    holder.Size = UDim2.new(1, 0, 1, 0)
-    holder.BackgroundTransparency = 1
-    holder.Parent = card
-    local lay = Instance.new("UIListLayout")
-    lay.FillDirection = Enum.FillDirection.Vertical
-    lay.HorizontalAlignment = Enum.HorizontalAlignment.Center
-    lay.VerticalAlignment = Enum.VerticalAlignment.Center
-    lay.Padding = UDim.new(0, 10)
-    lay.Parent = holder
-    local letter = Instance.new("CanvasGroup")
-    letter.Size = UDim2.fromOffset(58, 58)
-    letter.BackgroundTransparency = 1
-    letter.GroupTransparency = 1
-    letter.Parent = holder
-    local loadingLogo = EterniumUI_CreateLogo(letter, 58, function() return EterniumUI_Theme.Accent end)
-    loadingLogo.Size = UDim2.fromScale(1, 1)
-    local fadeProp = "GroupTransparency"
-    local titleLabel = Instance.new("TextLabel")
-    titleLabel.Size = UDim2.fromOffset(420, 24)
-    titleLabel.BackgroundTransparency = 1
-    titleLabel.Text = title and EterniumUI_TranslateText(title) or EterniumUI_Locale.Loading
-    titleLabel.Font = EterniumUI_Brand.Font
-    titleLabel.TextSize = 18
-    titleLabel.TextColor3 = EterniumUI_Theme.Text
-    titleLabel.TextXAlignment = Enum.TextXAlignment.Center
-    titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    titleLabel.TextTransparency = 1
-    titleLabel.Parent = holder
-    EterniumUI_Paint(function() titleLabel.TextColor3 = EterniumUI_Theme.Text end, gui)
-    local subLabel = Instance.new("TextLabel")
-    subLabel.Size = UDim2.fromOffset(420, 18)
-    subLabel.BackgroundTransparency = 1
-    subLabel.Text = subtitle and EterniumUI_TranslateText(subtitle) or EterniumUI_Locale.PleaseWait
-    subLabel.Font = EterniumUI_Brand.FontBody
-    subLabel.TextSize = 13
-    subLabel.TextColor3 = EterniumUI_Theme.TextDim
-    subLabel.TextXAlignment = Enum.TextXAlignment.Center
-    subLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    subLabel.TextTransparency = 1
-    subLabel.Parent = holder
-    EterniumUI_Paint(function() subLabel.TextColor3 = EterniumUI_Theme.TextDim end, gui)
-    EterniumUI_BindLocaleRefresh(gui, function()
-        titleLabel.Text = title and EterniumUI_TranslateText(title) or EterniumUI_Locale.Loading
-        subLabel.Text = subtitle and EterniumUI_TranslateText(subtitle) or EterniumUI_Locale.PleaseWait
-    end)
-    local fadeInfo = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    EterniumUI_Animate(letter, fadeInfo, { [fadeProp] = 0 }):Play()
-    EterniumUI_Animate(titleLabel, fadeInfo, { TextTransparency = 0 }):Play()
-    EterniumUI_Animate(subLabel, fadeInfo, { TextTransparency = 0 }):Play()
-    local loadingDuration = tonumber(duration) or 2
-    if loadingDuration ~= loadingDuration then loadingDuration = 2 end
-    local loadingEnd = tick() + math.max(0, loadingDuration)
-    while not EterniumUI_Destroyed and gui.Parent do
-        local remaining = loadingEnd - tick()
-        if remaining <= 0 then break end
-        task.wait(math.min(remaining, 0.1))
-    end
-    if EterniumUI_Destroyed or not gui.Parent then return end
-    local outInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-    EterniumUI_Animate(letter, outInfo, { [fadeProp] = 1 }):Play()
-    EterniumUI_Animate(titleLabel, outInfo, { TextTransparency = 1 }):Play()
-    EterniumUI_Animate(subLabel, outInfo, { TextTransparency = 1 }):Play()
-    EterniumUI_Animate(card, outInfo, { BackgroundTransparency = 1 }):Play()
-    EterniumUI_Animate(cardStroke, outInfo, { Transparency = 1 }):Play()
-    local dialogScale = card:FindFirstChild("EterniumUI_DialogScale")
-    if dialogScale then EterniumUI_Animate(dialogScale, outInfo, { Scale = dialogScale.Scale * 0.92 }):Play() end
-    task.wait(0.32)
-    if not EterniumUI_Destroyed then EterniumUI_CloseTransientGui(gui) end
-end
-
 function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     local gui = Instance.new("ScreenGui")
     gui.Name = EterniumUI_RandName("Discord")
@@ -3752,10 +3665,6 @@ function EterniumUI:CreateWindow(options)
     end
     EterniumUI_LoadLogo(options)
 
-    if options.LoadingTitle then
-        EterniumUI_Startup.ShowLoadingScreen(options.LoadingTitle, options.LoadingSubtitle or "", options.LoadingDuration or 2)
-        if EterniumUI_Destroyed then return nil, "Library was destroyed" end
-    end
     if options.Discord and options.Discord.Enabled then
         local resolved = false
         local prompt = EterniumUI_Startup.ShowDiscordPrompt(options.Discord.Invite, function() resolved = true end)
