@@ -158,8 +158,54 @@ local function stopAccessoryRemoval(restore)
     state.character = nil
 end
 
+local protectedWeaponDisplayRoots = setmetatable({}, { __mode = "k" })
+local protectedWeaponDisplayObjects = setmetatable({}, { __mode = "k" })
+
+local function refreshWeaponDisplayProtection()
+    local displays = workspace:FindFirstChild("WeaponDisplays")
+    if not displays then return end
+    for _, name in ipairs({ "GunDisplay", "KnifeDisplay" }) do
+        local display = displays:FindFirstChild(name)
+        if display then
+            protectedWeaponDisplayRoots[display] = true
+            protectedWeaponDisplayObjects[display] = true
+            for _, descendant in ipairs(display:GetDescendants()) do
+                protectedWeaponDisplayObjects[descendant] = true
+            end
+        end
+    end
+end
+
+local function isProtectedWeaponDisplay(object, includeContainers)
+    if not object then return false end
+    refreshWeaponDisplayProtection()
+    if protectedWeaponDisplayObjects[object] then return true end
+    local current = object
+    while current do
+        if current.Name == "GunDisplay" or current.Name == "KnifeDisplay" then
+            return true
+        end
+        current = current.Parent
+    end
+    if includeContainers then
+        for _, descendant in ipairs(object:GetDescendants()) do
+            if descendant.Name == "GunDisplay" or descendant.Name == "KnifeDisplay" then
+                return true
+            end
+        end
+    end
+    for display in pairs(protectedWeaponDisplayRoots) do
+        local ok, related = pcall(function()
+            return object == display or object:IsDescendantOf(display) or (includeContainers and display:IsDescendantOf(object))
+        end)
+        if ok and related then return true end
+    end
+    return false
+end
+
 local function detachCharacterAccessory(accessory, character)
     if not accessory or not character or not accessory.Parent then return end
+    if isProtectedWeaponDisplay(accessory, true) then return end
     if not (accessory:IsA("Accessory") or accessory:IsA("Accoutrement")) then return end
     if not accessory:IsDescendantOf(character) then return end
     local state = EterniumState.accessoryRemoval
@@ -186,21 +232,6 @@ local function startAccessoryRemoval(character)
     for _, object in ipairs(character:GetDescendants()) do
         detachCharacterAccessory(object, character)
     end
-end
-
-local function isProtectedWeaponDisplay(object)
-    if not object then return false end
-    local displays = workspace:FindFirstChild("WeaponDisplays")
-    if not displays then return false end
-    local gunDisplay = displays:FindFirstChild("GunDisplay")
-    local knifeDisplay = displays:FindFirstChild("KnifeDisplay")
-    if gunDisplay and (object == gunDisplay or object:IsDescendantOf(gunDisplay)) then
-        return true
-    end
-    if knifeDisplay and (object == knifeDisplay or object:IsDescendantOf(knifeDisplay)) then
-        return true
-    end
-    return false
 end
 
 local function trackHeadlessProperty(object, property)

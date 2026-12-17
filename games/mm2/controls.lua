@@ -258,7 +258,7 @@ VisualsTab:AddColorPicker({ Title = "China Hat Color", Description = "Color of t
 end })
 
 VisualsTab:AddSection({ Title = "Character Modifications" })
-VisualsTab:AddToggle({ Title = "Headless", Description = "Hide your head without removing accessories", Flag = "Headless", Default = false, Callback = function(v)
+VisualsTab:AddToggle({ Title = "Headless", Description = "Hide your head while preserving attached weapon displays", Flag = "Headless", Default = false, Callback = function(v)
     EterniumVisualSettings.Headless = v
     local applied = applyHeadless()
     if v and not applied then
