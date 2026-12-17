@@ -1,7 +1,7 @@
 local EterniumUI = (function()
 
 local EterniumUI = {}
-local EterniumVersion = "1.1.5"
+local EterniumVersion = "1.2.1"
 local EterniumEnvironment
 if type(getgenv) == "function" then
     local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)
@@ -45,6 +45,7 @@ local EterniumUI_Locale = {
     Navigation = "NAVIGATION", ControlPanel = "CONTROL PANEL",
     AllTabs = "All tabs", SearchTabs = "Search tabs...", NoTabs = "No tabs found.",
     Language = "Language", LanguageDesc = "Change the language of Eternium UI",
+    LanguageCoverage = "Automatic online translation covers interface text for languages supported by the translation service. Internet access is required. Languages without a supported translation model remain in English.",
     InputPlaceholder = "Type here...", LogoutMessage = "Logged out. Restart to re-enter key.",
     ConfigUnregistered = "%d saved field(s) were not registered and were kept.",
     Loading = "Loading",
@@ -63,7 +64,7 @@ local EterniumUI_Locale = {
     CopyLink = "Copy Link",
     Skip = "Skip",
     None = "None",
-    Configuration = "Configuration", Appearance = "Appearance",
+    Configuration = "Configuration", Appearance = "Appearance", Localization = "Localization",
     AutoSave = "Auto-Save", AutoSaveDesc = "Save settings automatically when changed",
     ConfigName = "Config Name", ConfigNameDesc = "Name used when saving a new config",
     SaveConfig = "Save Config", SaveConfigDesc = "Save current settings, theme and binds",
@@ -95,6 +96,7 @@ local EterniumUI_Locale = {
 }
 
 local EterniumUI_DefaultLocale = table.clone(EterniumUI_Locale)
+local EterniumUI_LocaleOverrides = {}
 local EterniumUI_LocaleListeners = {}
 local EterniumUI_CurrentLanguage = "en"
 local EterniumUI_Languages = {
@@ -104,7 +106,7 @@ local EterniumUI_Languages = {
         SearchScopeTab = "Aba", SearchScopeAll = "Todas",
         Navigation = "NAVEGAÇÃO", ControlPanel = "PAINEL DE CONTROLE",
         AllTabs = "Todas as abas", SearchTabs = "Buscar abas...", NoTabs = "Nenhuma aba encontrada.",
-        Language = "Idioma", LanguageDesc = "Mudar o idioma da Eternium UI", InputPlaceholder = "Digite aqui...",
+        Language = "Idioma", LanguageDesc = "Mudar o idioma da Eternium UI", LanguageCoverage = "A tradução online automática cobre os textos da interface nos idiomas suportados pelo serviço. É necessária conexão com a internet. Idiomas sem modelo de tradução disponível permanecem em inglês.", InputPlaceholder = "Digite aqui...",
         LogoutMessage = "Sessão encerrada. Reinicie para inserir a chave novamente.",
         ConfigUnregistered = "%d campo(s) salvo(s) ainda não foram registrados e foram mantidos.",
         Loading = "Carregando", PleaseWait = "Aguarde...", JoinDiscord = "Entre no nosso Discord",
@@ -113,7 +115,7 @@ local EterniumUI_Languages = {
         EnterKeyPlaceholder = "Digite a chave aqui...", Submit = "Enviar", Cancel = "Cancelar",
         Validating = "Validando...", InvalidKey = "Chave inválida. Tente novamente.", AccessDenied = "Acesso negado.",
         Copied = "Copiado!", CopyLink = "Copiar link", Skip = "Pular", None = "Nenhum",
-        Configuration = "Configurações", Appearance = "Aparência",
+        Configuration = "Configurações", Appearance = "Aparência", Localization = "Idioma e localização",
         AutoSave = "Salvamento automático", AutoSaveDesc = "Salvar configurações automaticamente ao alterar",
         ConfigName = "Nome da configuração", ConfigNameDesc = "Nome usado ao salvar uma configuração",
         SaveConfig = "Salvar configuração", SaveConfigDesc = "Salvar opções, tema e atalhos",
@@ -148,7 +150,7 @@ local EterniumUI_Languages = {
         SearchScopeTab = "Esta", SearchScopeAll = "Todas",
         Navigation = "NAVEGACIÓN", ControlPanel = "PANEL DE CONTROL",
         AllTabs = "Todas las pestañas", SearchTabs = "Buscar pestañas...", NoTabs = "No se encontraron pestañas.",
-        Language = "Idioma", LanguageDesc = "Cambiar el idioma de Eternium UI", InputPlaceholder = "Escribe aquí...",
+        Language = "Idioma", LanguageDesc = "Cambiar el idioma de Eternium UI", LanguageCoverage = "La traducción automática en línea cubre los textos de la interfaz para los idiomas compatibles con el servicio. Se requiere conexión a internet. Los idiomas sin un modelo disponible permanecen en inglés.", InputPlaceholder = "Escribe aquí...",
         LogoutMessage = "Sesión cerrada. Reinicia para introducir la clave de nuevo.",
         ConfigUnregistered = "%d campo(s) guardado(s) no estaban registrados y se conservaron.",
         Loading = "Cargando", PleaseWait = "Espera...", JoinDiscord = "Únete a nuestro Discord",
@@ -157,7 +159,7 @@ local EterniumUI_Languages = {
         EnterKeyPlaceholder = "Escribe la clave aquí...", Submit = "Enviar", Cancel = "Cancelar",
         Validating = "Validando...", InvalidKey = "Clave inválida. Inténtalo de nuevo.", AccessDenied = "Acceso denegado.",
         Copied = "¡Copiado!", CopyLink = "Copiar enlace", Skip = "Omitir", None = "Ninguno",
-        Configuration = "Configuración", Appearance = "Apariencia",
+        Configuration = "Configuración", Appearance = "Apariencia", Localization = "Idioma y localización",
         AutoSave = "Guardado automático", AutoSaveDesc = "Guardar ajustes automáticamente al cambiarlos",
         ConfigName = "Nombre de configuración", ConfigNameDesc = "Nombre para guardar una configuración",
         SaveConfig = "Guardar configuración", SaveConfigDesc = "Guardar ajustes, tema y atajos",
@@ -8157,6 +8159,373 @@ local EterniumUI_TextBindings = {}
 local EterniumUI_TextBindingsByOwner = {}
 local EterniumUI_TextOwnerConnections = {}
 local EterniumUI_ClearTextBindings
+local EterniumUI_RefreshLocale
+local EterniumUI_TranslationCache = {}
+local EterniumUI_TranslationPending = {}
+local EterniumUI_TranslationFailures = {}
+local EterniumUI_TranslationQueue = {}
+local EterniumUI_TranslationWorkers = 0
+local EterniumUI_TranslationCachePath = "Eternium/translation-cache.json"
+local EterniumUI_TranslationCacheDirty = 0
+local EterniumUI_TranslationCacheSaving = false
+local EterniumUI_TranslationRefreshScheduled = false
+local EterniumUI_TranslationTargets = {
+    ["aar"] = "aa",
+    ["abk"] = "ab",
+    ["afr"] = "af",
+    ["aka"] = "ak",
+    ["amh"] = "am",
+    ["ara"] = "ar",
+    ["arg"] = "an",
+    ["asm"] = "as",
+    ["ava"] = "av",
+    ["ave"] = "ae",
+    ["aym"] = "ay",
+    ["aze"] = "az",
+    ["bak"] = "ba",
+    ["bam"] = "bm",
+    ["bel"] = "be",
+    ["ben"] = "bn",
+    ["bis"] = "bi",
+    ["bod"] = "bo",
+    ["bos"] = "bs",
+    ["bre"] = "br",
+    ["bul"] = "bg",
+    ["cat"] = "ca",
+    ["ces"] = "cs",
+    ["cha"] = "ch",
+    ["che"] = "ce",
+    ["chu"] = "cu",
+    ["chv"] = "cv",
+    ["cor"] = "kw",
+    ["cos"] = "co",
+    ["cre"] = "cr",
+    ["cym"] = "cy",
+    ["dan"] = "da",
+    ["deu"] = "de",
+    ["div"] = "dv",
+    ["dzo"] = "dz",
+    ["ell"] = "el",
+    ["eng"] = "en",
+    ["epo"] = "eo",
+    ["est"] = "et",
+    ["eus"] = "eu",
+    ["ewe"] = "ee",
+    ["fao"] = "fo",
+    ["fas"] = "fa",
+    ["fij"] = "fj",
+    ["fin"] = "fi",
+    ["fra"] = "fr",
+    ["fry"] = "fy",
+    ["ful"] = "ff",
+    ["gla"] = "gd",
+    ["gle"] = "ga",
+    ["glg"] = "gl",
+    ["glv"] = "gv",
+    ["grn"] = "gn",
+    ["guj"] = "gu",
+    ["hat"] = "ht",
+    ["hau"] = "ha",
+    ["hbs"] = "sh",
+    ["heb"] = "he",
+    ["her"] = "hz",
+    ["hin"] = "hi",
+    ["hmo"] = "ho",
+    ["hrv"] = "hr",
+    ["hun"] = "hu",
+    ["hye"] = "hy",
+    ["ibo"] = "ig",
+    ["ido"] = "io",
+    ["iii"] = "ii",
+    ["iku"] = "iu",
+    ["ile"] = "ie",
+    ["ina"] = "ia",
+    ["ind"] = "id",
+    ["ipk"] = "ik",
+    ["isl"] = "is",
+    ["ita"] = "it",
+    ["jav"] = "jv",
+    ["jpn"] = "ja",
+    ["kal"] = "kl",
+    ["kan"] = "kn",
+    ["kas"] = "ks",
+    ["kat"] = "ka",
+    ["kau"] = "kr",
+    ["kaz"] = "kk",
+    ["khm"] = "km",
+    ["kik"] = "ki",
+    ["kin"] = "rw",
+    ["kir"] = "ky",
+    ["kom"] = "kv",
+    ["kon"] = "kg",
+    ["kor"] = "ko",
+    ["kua"] = "kj",
+    ["kur"] = "ku",
+    ["lao"] = "lo",
+    ["lat"] = "la",
+    ["lav"] = "lv",
+    ["lim"] = "li",
+    ["lin"] = "ln",
+    ["lit"] = "lt",
+    ["ltz"] = "lb",
+    ["lub"] = "lu",
+    ["lug"] = "lg",
+    ["mah"] = "mh",
+    ["mal"] = "ml",
+    ["mar"] = "mr",
+    ["mkd"] = "mk",
+    ["mlg"] = "mg",
+    ["mlt"] = "mt",
+    ["mon"] = "mn",
+    ["mri"] = "mi",
+    ["msa"] = "ms",
+    ["mya"] = "my",
+    ["nau"] = "na",
+    ["nav"] = "nv",
+    ["nbl"] = "nr",
+    ["nde"] = "nd",
+    ["ndo"] = "ng",
+    ["nep"] = "ne",
+    ["nld"] = "nl",
+    ["nno"] = "nn",
+    ["nob"] = "nb",
+    ["nor"] = "no",
+    ["nya"] = "ny",
+    ["oci"] = "oc",
+    ["oji"] = "oj",
+    ["ori"] = "or",
+    ["orm"] = "om",
+    ["oss"] = "os",
+    ["pan"] = "pa",
+    ["pli"] = "pi",
+    ["pol"] = "pl",
+    ["por"] = "pt",
+    ["pus"] = "ps",
+    ["que"] = "qu",
+    ["roh"] = "rm",
+    ["ron"] = "ro",
+    ["run"] = "rn",
+    ["rus"] = "ru",
+    ["sag"] = "sg",
+    ["san"] = "sa",
+    ["sin"] = "si",
+    ["slk"] = "sk",
+    ["slv"] = "sl",
+    ["sme"] = "se",
+    ["smo"] = "sm",
+    ["sna"] = "sn",
+    ["snd"] = "sd",
+    ["som"] = "so",
+    ["sot"] = "st",
+    ["spa"] = "es",
+    ["sqi"] = "sq",
+    ["srd"] = "sc",
+    ["srp"] = "sr",
+    ["ssw"] = "ss",
+    ["sun"] = "su",
+    ["swa"] = "sw",
+    ["swe"] = "sv",
+    ["tah"] = "ty",
+    ["tam"] = "ta",
+    ["tat"] = "tt",
+    ["tel"] = "te",
+    ["tgk"] = "tg",
+    ["tgl"] = "tl",
+    ["tha"] = "th",
+    ["tir"] = "ti",
+    ["ton"] = "to",
+    ["tsn"] = "tn",
+    ["tso"] = "ts",
+    ["tuk"] = "tk",
+    ["tur"] = "tr",
+    ["twi"] = "tw",
+    ["uig"] = "ug",
+    ["ukr"] = "uk",
+    ["urd"] = "ur",
+    ["uzb"] = "uz",
+    ["ven"] = "ve",
+    ["vie"] = "vi",
+    ["vol"] = "vo",
+    ["wln"] = "wa",
+    ["wol"] = "wo",
+    ["xho"] = "xh",
+    ["yid"] = "yi",
+    ["yor"] = "yo",
+    ["zha"] = "za",
+    ["zho"] = "zh",
+    ["zul"] = "zu",
+}
+EterniumUI_TranslationTargets.zho = "zh-CN"
+EterniumUI_TranslationTargets.cmn = "zh-CN"
+EterniumUI_TranslationTargets.yue = "yue"
+EterniumUI_TranslationTargets["pt-BR"] = "pt"
+EterniumUI_TranslationTargets.chi = "zh-CN"
+EterniumUI_TranslationTargets.fil = "fil"
+EterniumUI_TranslationTargets.jav = "jw"
+EterniumUI_TranslationTargets.ind = "id"
+EterniumUI_TranslationTargets.heb = "he"
+EterniumUI_TranslationTargets.yid = "yi"
+EterniumUI_TranslationTargets.nob = "no"
+EterniumUI_TranslationTargets.nno = "no"
+EterniumUI_TranslationTargets.hbs = "sr"
+EterniumUI_TranslationTargets.por = "pt"
+EterniumUI_TranslationTargets.eng = "en"
+for _, code in ipairs({
+    "ace", "ach", "alz", "awa", "ban", "btx", "bts", "bbc", "bem", "bew", "bho", "bik", "bua",
+    "ceb", "crh", "din", "dv", "doi", "dov", "eo", "cnh", "haw", "hil", "hmn", "hrx", "ilo",
+    "pam", "cgg", "ktu", "gom", "kri", "ckb", "ltg", "la", "lij", "li", "lmo", "luo", "mai",
+    "mak", "chm", "mni", "min", "lus", "nr", "new", "nso", "nus", "oc", "pag", "pap", "ps",
+    "qu", "rom", "rn", "sg", "crs", "shn", "scn", "szl", "tet", "yua", "fil", "yue", "jw"
+}) do
+    EterniumUI_TranslationTargets[code] = code
+end
+
+local function EterniumUI_LoadTranslationCache()
+    if type(readfile) ~= "function" or type(isfile) ~= "function" then return end
+    local ok, result = pcall(function()
+        if not isfile(EterniumUI_TranslationCachePath) then return nil end
+        return HttpService:JSONDecode(readfile(EterniumUI_TranslationCachePath))
+    end)
+    if ok and type(result) == "table" then EterniumUI_TranslationCache = result end
+end
+
+local function EterniumUI_SaveTranslationCache()
+    if EterniumUI_TranslationCacheSaving or type(writefile) ~= "function" then return end
+    EterniumUI_TranslationCacheSaving = true
+    task.spawn(function()
+        pcall(function()
+            if type(isfolder) == "function" and type(makefolder) == "function" and not isfolder("Eternium") then makefolder("Eternium") end
+            writefile(EterniumUI_TranslationCachePath, HttpService:JSONEncode(EterniumUI_TranslationCache))
+        end)
+        EterniumUI_TranslationCacheDirty = 0
+        EterniumUI_TranslationCacheSaving = false
+    end)
+end
+
+local function EterniumUI_GetHttpRequest()
+    if type(request) == "function" then return request end
+    if type(http_request) == "function" then return http_request end
+    if type(http) == "table" and type(http.request) == "function" then return http.request end
+    if type(syn) == "table" and type(syn.request) == "function" then return syn.request end
+    return nil
+end
+
+local function EterniumUI_ProtectFormatTokens(text)
+    local tokens = {}
+    local protected = text:gsub("%%[%d%$%.%-%+ #0-9]*[cdeEfgGiouxXqs]", function(token)
+        local marker = "ETERNFMT" .. tostring(#tokens + 1) .. "X"
+        tokens[marker] = token
+        return marker
+    end)
+    return protected, tokens
+end
+
+local function EterniumUI_RestoreFormatTokens(text, tokens)
+    for marker, token in pairs(tokens) do text = text:gsub(marker, function() return token end) end
+    return text
+end
+
+local function EterniumUI_ReadGoogleTranslation(body)
+    local ok, decoded = pcall(function() return HttpService:JSONDecode(body) end)
+    if not ok or type(decoded) ~= "table" or type(decoded[1]) ~= "table" then return nil end
+    local parts = {}
+    for _, segment in ipairs(decoded[1]) do
+        if type(segment) == "table" and type(segment[1]) == "string" then table.insert(parts, segment[1]) end
+    end
+    local result = table.concat(parts)
+    return result ~= "" and result or nil
+end
+
+local function EterniumUI_RequestTranslation(text, target)
+    local requestFunction = EterniumUI_GetHttpRequest()
+    if requestFunction then
+        local endpoints = {
+            "https://translate.argosopentech.com/translate",
+            "https://libretranslate.de/translate",
+            "https://translate.mentality.rip/translate",
+        }
+        local body = HttpService:JSONEncode({ q = text, source = "en", target = target, format = "text" })
+        for _, endpoint in ipairs(endpoints) do
+            local ok, response = pcall(requestFunction, {
+                Url = endpoint,
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json" },
+                Body = body,
+            })
+            if ok and type(response) == "table" then
+                local status = tonumber(response.StatusCode or response.Status or response.status_code) or 0
+                local responseBody = response.Body or response.body
+                if (status == 0 or (status >= 200 and status < 300)) and type(responseBody) == "string" then
+                    local decodedOk, decoded = pcall(function() return HttpService:JSONDecode(responseBody) end)
+                    local translated = decodedOk and type(decoded) == "table" and decoded.translatedText or nil
+                    if type(translated) == "string" and translated ~= "" then return translated end
+                end
+            end
+        end
+    end
+    local encoded = HttpService:UrlEncode(text)
+    local url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=" .. target .. "&dt=t&q=" .. encoded
+    local ok, response = pcall(function() return game:HttpGet(url) end)
+    if ok and type(response) == "string" then return EterniumUI_ReadGoogleTranslation(response) end
+    return nil
+end
+
+local function EterniumUI_StartTranslationWorkers()
+    while EterniumUI_TranslationWorkers < 3 and #EterniumUI_TranslationQueue > 0 do
+        EterniumUI_TranslationWorkers += 1
+        task.spawn(function()
+            while #EterniumUI_TranslationQueue > 0 and not EterniumUI_Destroyed do
+                local item = table.remove(EterniumUI_TranslationQueue, 1)
+                local langCache = EterniumUI_TranslationCache[item.language]
+                if not langCache or langCache[item.source] == nil then
+                    local protected, tokens = EterniumUI_ProtectFormatTokens(item.source)
+                    local translated = EterniumUI_RequestTranslation(protected, item.target)
+                    if type(translated) == "string" and translated ~= "" then
+                        translated = EterniumUI_RestoreFormatTokens(translated, tokens)
+                        EterniumUI_TranslationCache[item.language] = EterniumUI_TranslationCache[item.language] or {}
+                        EterniumUI_TranslationCache[item.language][item.source] = translated
+                        EterniumUI_TranslationCacheDirty += 1
+                        if EterniumUI_TranslationCacheDirty >= 12 then EterniumUI_SaveTranslationCache() end
+                        if EterniumUI_CurrentLanguage == item.language and type(EterniumUI_RefreshLocale) == "function" and not EterniumUI_TranslationRefreshScheduled then
+                            EterniumUI_TranslationRefreshScheduled = true
+                            task.delay(0.15, function()
+                                EterniumUI_TranslationRefreshScheduled = false
+                                if not EterniumUI_Destroyed and type(EterniumUI_RefreshLocale) == "function" then
+                                    EterniumUI_RefreshLocale()
+                                end
+                            end)
+                        end
+                    else
+                        EterniumUI_TranslationFailures[item.language .. "\0" .. item.source] = os.clock() + 90
+                    end
+                end
+                EterniumUI_TranslationPending[item.language .. "\0" .. item.source] = nil
+                task.wait(0.08)
+            end
+            EterniumUI_TranslationWorkers -= 1
+            if #EterniumUI_TranslationQueue > 0 then
+                EterniumUI_StartTranslationWorkers()
+            elseif EterniumUI_TranslationCacheDirty > 0 then
+                EterniumUI_SaveTranslationCache()
+            end
+        end)
+    end
+end
+
+local function EterniumUI_QueueTranslation(text, language)
+    local target = EterniumUI_TranslationTargets[language]
+    if not target or target == "en" or type(text) ~= "string" or text == "" or #text > 1500 then return end
+    local cache = EterniumUI_TranslationCache[language]
+    if cache and type(cache[text]) == "string" then return end
+    local key = language .. "\0" .. text
+    if EterniumUI_TranslationPending[key] then return end
+    if (EterniumUI_TranslationFailures[key] or 0) > os.clock() then return end
+    EterniumUI_TranslationPending[key] = true
+    table.insert(EterniumUI_TranslationQueue, { language = language, target = target, source = text })
+    EterniumUI_StartTranslationWorkers()
+end
+
+EterniumUI_LoadTranslationCache()
 
 local function EterniumUI_ResolveLanguage(language)
     if type(language) ~= "string" then return nil end
@@ -8172,7 +8541,21 @@ local function EterniumUI_TranslateText(value)
     local preset = EterniumUI_TextPresets[EterniumUI_CurrentLanguage]
     local translated = (custom and custom[lookup]) or (preset and preset[lookup])
     if translated ~= nil then return translated end
-    if key then return EterniumUI_CustomTexts.en[key] or EterniumUI_TextPresets.en[key] or ("[" .. key .. "]") end
+    if key then
+        local english = EterniumUI_CustomTexts.en[key] or EterniumUI_TextPresets.en[key]
+        if english then
+            local cache = EterniumUI_TranslationCache[EterniumUI_CurrentLanguage]
+            local cached = cache and cache[english]
+            if type(cached) == "string" then return cached end
+            EterniumUI_QueueTranslation(english, EterniumUI_CurrentLanguage)
+            return english
+        end
+        return "[" .. key .. "]"
+    end
+    local cache = EterniumUI_TranslationCache[EterniumUI_CurrentLanguage]
+    local cached = cache and cache[lookup]
+    if type(cached) == "string" then return cached end
+    EterniumUI_QueueTranslation(lookup, EterniumUI_CurrentLanguage)
     return value
 end
 
@@ -8254,19 +8637,24 @@ local function EterniumUI_OnLocaleChange(fn)
     return fn
 end
 
-local function EterniumUI_RefreshLocale()
-    for binding in pairs(EterniumUI_TextBindings) do
-        local ok, err = pcall(EterniumUI_ApplyTextBinding, binding)
-
+EterniumUI_RefreshLocale = function()
+    for key, source in pairs(EterniumUI_DefaultLocale) do
+        local preset = EterniumUI_Languages[EterniumUI_CurrentLanguage]
+        EterniumUI_Locale[key] = EterniumUI_LocaleOverrides[key] or (preset and preset[key]) or EterniumUI_TranslateText(source)
     end
+    for binding in pairs(EterniumUI_TextBindings) do pcall(EterniumUI_ApplyTextBinding, binding) end
     for _, fn in ipairs(EterniumUI_LocaleListeners) do pcall(fn) end
 end
 
 function EterniumUI:SetLocale(key, value)
     if EterniumUI_Destroyed then return false, "Library was destroyed" end
     if type(key) == "table" then
-        for k, v in pairs(key) do EterniumUI_Locale[k] = v end
+        for k, v in pairs(key) do
+            EterniumUI_LocaleOverrides[k] = v
+            EterniumUI_Locale[k] = v
+        end
     elseif key and value then
+        EterniumUI_LocaleOverrides[key] = value
         EterniumUI_Locale[key] = value
     else
         return
@@ -8278,8 +8666,6 @@ function EterniumUI:SetLanguage(language)
     if EterniumUI_Destroyed then return false, "Library was destroyed" end
     local resolved = EterniumUI_ResolveLanguage(language)
     if not resolved then return false, "Unknown language: " .. tostring(language) end
-    for k, v in pairs(EterniumUI_DefaultLocale) do EterniumUI_Locale[k] = v end
-    for k, v in pairs(EterniumUI_Languages[resolved]) do EterniumUI_Locale[k] = v end
     EterniumUI_CurrentLanguage = resolved
     EterniumUI_RefreshLocale()
     return true
@@ -8298,6 +8684,25 @@ end
 
 function EterniumUI:Translate(text)
     return EterniumUI_TranslateText(text)
+end
+
+function EterniumUI:OnLanguageChanged(callback)
+    if type(callback) ~= "function" then return function() end end
+    local active = true
+    local listener = function()
+        if active then pcall(callback, EterniumUI_CurrentLanguage) end
+    end
+    table.insert(EterniumUI_LocaleListeners, listener)
+    return function()
+        if not active then return end
+        active = false
+        for index = #EterniumUI_LocaleListeners, 1, -1 do
+            if EterniumUI_LocaleListeners[index] == listener then
+                table.remove(EterniumUI_LocaleListeners, index)
+                break
+            end
+        end
+    end
 end
 
 function EterniumUI:RegisterTranslations(language, translations)
@@ -11651,6 +12056,11 @@ function EterniumUI:Notify(options)
         cl.TextWrapped = true
         cl.Parent = scroll
         EterniumUI_Paint(function() cl.TextColor3 = EterniumUI_Theme.TextDim; scroll.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover end, holder)
+        EterniumUI_BindLocaleRefresh(holder, function()
+            updateText()
+            if tl.Parent then tl.Text = t end
+            if cl.Parent then cl.Text = c end
+        end)
 
         local inputBox, submit, btnRow
         if hasInput then
@@ -12110,7 +12520,12 @@ function EterniumUI:CreateWindow(options)
             end
             if type(meta.language) == "string" then EterniumUI:SetLanguage(meta.language) end
             if type(meta.transparency) == "number" then EterniumUI_Window:SetTransparency(meta.transparency) end
-            EterniumUI_Window.AutoSave = true
+            if type(meta.autoSave) == "boolean" then
+                EterniumUI_Window.AutoSave = meta.autoSave
+            else
+                EterniumUI_Window.AutoSave = true
+            end
+            if EterniumUI_Window._autoSaveToggle then EterniumUI_Window._autoSaveToggle:Set(EterniumUI_Window.AutoSave, true) end
             if type(meta.uiScale) == "number" then EterniumUI_Window:SetScale(meta.uiScale) end
             if type(meta.reducedMotion) == "boolean" then EterniumUI_Window:SetReducedMotion(meta.reducedMotion) end
             if type(meta.searchScope) == "string" and EterniumUI_Window.SetSearchScope then EterniumUI_Window:SetSearchScope(meta.searchScope, true) end
@@ -16669,7 +17084,7 @@ function EterniumUI:CreateWindow(options)
             data._meta.theme = EterniumUI_CurrentThemeName
             data._meta.language = EterniumUI_CurrentLanguage
             data._meta.transparency = EterniumUI_GlobalTransparency
-            data._meta.autoSave = true
+            data._meta.autoSave = self.AutoSave ~= false
             data._meta.minimizeMode = self.MinimizeMode
             data._meta.sidebarCollapsed = true
             data._meta.minimizeKeyFormat = 2
@@ -16773,7 +17188,6 @@ function EterniumUI:CreateWindow(options)
 
         function EterniumUI_Window:_ScheduleSave(configName)
             if self._applying or EterniumUI_Destroyed then return false end
-            self.AutoSave = true
             configName = configName or self.CurrentConfig
             if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
 
@@ -16927,9 +17341,8 @@ function EterniumUI:CreateWindow(options)
             if not tab or tab._eterniumAppearanceBuilt then return end
             tab._eterniumAppearanceBuilt = true
             local themeDropdown, languageDropdown
-            local function persistAppearance()
-                EterniumUI_Window.AutoSave = true
-                EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
+            local function persistAppearance(force)
+                if force or EterniumUI_Window.AutoSave then EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig) end
             end
             local function localized(control, titleKey, descriptionKey, buttonKey)
                 local function update()
@@ -17008,6 +17421,7 @@ function EterniumUI:CreateWindow(options)
                     persistAppearance()
                 end,
             }), "ResetAccent", "ResetAccentDesc", "Reset")
+            localized(tab:AddSection({ Title = EterniumUI_Locale.Localization }), "Localization")
             languageDropdown = localized(tab:AddDropdown({
                 Title = EterniumUI_Locale.Language, Description = EterniumUI_Locale.LanguageDesc,
                 Values = EterniumUI_LanguageOptions, Default = EterniumUI_LanguageNames[EterniumUI_CurrentLanguage],
@@ -17017,12 +17431,136 @@ function EterniumUI:CreateWindow(options)
                     if code and EterniumUI:SetLanguage(code) then persistAppearance() end
                 end,
             }), "Language", "LanguageDesc")
+            local languageCoverage = tab:AddLabel(EterniumUI_Locale.LanguageCoverage)
             EterniumUI_OnLocaleChange(function()
                 if languageDropdown and languageDropdown.Value ~= EterniumUI_LanguageNames[EterniumUI_CurrentLanguage] then
                     languageDropdown:Set(EterniumUI_LanguageNames[EterniumUI_CurrentLanguage], true)
                 end
+                if languageCoverage and languageCoverage.Set then languageCoverage:Set(EterniumUI_Locale.LanguageCoverage) end
             end)
             EterniumUI_Window._languageDropdown = languageDropdown
+
+            localized(tab:AddSection({ Title = EterniumUI_Locale.Configuration }), "Configuration")
+            EterniumUI_Window._autoSaveToggle = localized(tab:AddToggle({
+                Title = EterniumUI_Locale.AutoSave, Description = EterniumUI_Locale.AutoSaveDesc,
+                Default = EterniumUI_Window.AutoSave ~= false,
+                Callback = function(enabled)
+                    EterniumUI_Window.AutoSave = enabled == true
+                    persistAppearance(true)
+                end,
+            }), "AutoSave", "AutoSaveDesc")
+
+            local currentConfigName = EterniumUI_Window.CurrentConfig or "default"
+            EterniumUI_Window._configNameInput = localized(tab:AddInput({
+                Title = EterniumUI_Locale.ConfigName, Description = EterniumUI_Locale.ConfigNameDesc,
+                Default = currentConfigName, Placeholder = "my-config",
+                Callback = function(value) EterniumUI_Window._pendingConfigName = value end,
+            }), "ConfigName", "ConfigNameDesc")
+
+            local function getConfigNames()
+                local names = EterniumUI_Window:ListConfigs()
+                local found = false
+                for _, name in ipairs(names) do if name == currentConfigName then found = true break end end
+                if not found then table.insert(names, currentConfigName) end
+                if #names == 0 then names = { "default" } end
+                table.sort(names, function(a, b) return a:lower() < b:lower() end)
+                return names
+            end
+            local initialConfigs = getConfigNames()
+            local selectedConfig = currentConfigName
+            for _, name in ipairs(initialConfigs) do if name == currentConfigName then selectedConfig = name break end end
+            EterniumUI_Window._configDropdown = localized(tab:AddDropdown({
+                Title = EterniumUI_Locale.SavedConfigs, Description = EterniumUI_Locale.SavedConfigsDesc,
+                Values = initialConfigs, Default = selectedConfig, Searchable = true, TranslateValues = false,
+                Callback = function(name)
+                    if type(name) == "string" and name ~= "" then
+                        selectedConfig = name
+                        EterniumUI_Window._selectedConfig = name
+                        if EterniumUI_Window._configNameInput then EterniumUI_Window._configNameInput:Set(name, true) end
+                    end
+                end,
+            }), "SavedConfigs", "SavedConfigsDesc")
+
+            local function refreshConfigList(preferred)
+                local names = getConfigNames()
+                EterniumUI_Window._configDropdown:SetValues(names)
+                local target = preferred or EterniumUI_Window.CurrentConfig or names[1]
+                local found = false
+                for _, name in ipairs(names) do if name == target then found = true break end end
+                if not found then target = names[1] end
+                selectedConfig = target
+                EterniumUI_Window._configDropdown:Set(target, true)
+                if EterniumUI_Window._configNameInput then EterniumUI_Window._configNameInput:Set(target, true) end
+            end
+            local function configNameFromInput()
+                local value = EterniumUI_Window._configNameInput and EterniumUI_Window._configNameInput.Value or EterniumUI_Window.CurrentConfig or "default"
+                value = tostring(value):gsub("^%s+", ""):gsub("%s+$", "")
+                return value
+            end
+            local function configResult(ok, err, successKey, name)
+                local message
+                if ok then
+                    message = successKey and string.format(EterniumUI_Locale[successKey], name or "") or tostring(err or "Done")
+                else
+                    message = string.format(EterniumUI_Locale.ConfigFailed, EterniumUI_TranslateError(err))
+                end
+                EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = message, Style = ok and "Success" or "Error", Duration = 3 })
+            end
+
+            localized(tab:AddButton({
+                Title = EterniumUI_Locale.SaveConfig, Description = EterniumUI_Locale.SaveConfigDesc, ButtonText = EterniumUI_Locale.Save,
+                Callback = function()
+                    local name = configNameFromInput()
+                    local ok, err = EterniumUI_Window:SaveConfig(name)
+                    if ok then currentConfigName = name; refreshConfigList(name) end
+                    configResult(ok, err, "ConfigSaved", name)
+                end,
+            }), "SaveConfig", "SaveConfigDesc", "Save")
+            localized(tab:AddButton({
+                Title = EterniumUI_Locale.LoadConfig, Description = EterniumUI_Locale.LoadConfigDesc, ButtonText = EterniumUI_Locale.Load,
+                Callback = function()
+                    local name = selectedConfig or EterniumUI_Window._selectedConfig or EterniumUI_Window.CurrentConfig
+                    local ok, err = EterniumUI_Window:LoadConfig(name)
+                    if ok then currentConfigName = name; refreshConfigList(name) end
+                    configResult(ok, err, "ConfigLoaded", name)
+                end,
+            }), "LoadConfig", "LoadConfigDesc", "Load")
+            localized(tab:AddButton({
+                Title = EterniumUI_Locale.SetAutoload, Description = EterniumUI_Locale.SetAutoloadDesc, ButtonText = EterniumUI_Locale.Set,
+                Callback = function()
+                    local name = selectedConfig or EterniumUI_Window.CurrentConfig or "default"
+                    local ok, err = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, name)
+                    if ok then EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = string.format(EterniumUI_Locale.AutoloadSet, name), Style = "Success", Duration = 3 })
+                    else configResult(false, err) end
+                end,
+            }), "SetAutoload", "SetAutoloadDesc", "Set")
+            localized(tab:AddButton({
+                Title = EterniumUI_Locale.ClearAutoload, Description = EterniumUI_Locale.ClearAutoloadDesc, ButtonText = EterniumUI_Locale.Clear,
+                Callback = function()
+                    local ok, err = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, "default")
+                    if ok then EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = EterniumUI_Locale.ClearAutoloadDesc, Style = "Success", Duration = 3 })
+                    else configResult(false, err) end
+                end,
+            }), "ClearAutoload", "ClearAutoloadDesc", "Clear")
+            localized(tab:AddButton({
+                Title = EterniumUI_Locale.DeleteConfig, Description = EterniumUI_Locale.DeleteConfigDesc, ButtonText = EterniumUI_Locale.Delete,
+                Callback = function()
+                    local name = selectedConfig or EterniumUI_Window.CurrentConfig
+                    local ok, err = EterniumUI_Window:DeleteConfig(name)
+                    if ok then currentConfigName = EterniumUI_Window.CurrentConfig or "default"; refreshConfigList(currentConfigName) end
+                    configResult(ok, err, "ConfigDeleted", name)
+                end,
+            }), "DeleteConfig", "DeleteConfigDesc", "Delete")
+            localized(tab:AddButton({
+                Title = EterniumUI_Locale.ResetDefaults, Description = EterniumUI_Locale.ResetDefaultsDesc, ButtonText = EterniumUI_Locale.Reset,
+                Callback = function()
+                    local name = selectedConfig or EterniumUI_Window.CurrentConfig or "default"
+                    local ok, err = EterniumUI_Window:ResetConfig(name)
+                    if ok then currentConfigName = name; refreshConfigList(name) end
+                    if ok then EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = EterniumUI_Locale.ConfigReset, Style = "Success", Duration = 3 })
+                    else configResult(false, err) end
+                end,
+            }), "ResetDefaults", "ResetDefaultsDesc", "Reset")
         end
 
         EterniumUI_Window.Frame = frame

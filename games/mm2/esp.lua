@@ -1,3 +1,4 @@
+local gunESPLocaleUnbind = nil
 local function isCharacterInLobby(character)
     if not character then return false end
     local root = character:FindFirstChild("HumanoidRootPart")
@@ -56,6 +57,7 @@ local function applyGunESP()
     if isLocalPlayerInLobby() or not EterniumESPSettings.Gun then
         if EterniumState.gunHL and EterniumState.gunHL.Parent then EterniumState.gunHL:Destroy() end
         EterniumState.gunHL = nil
+        if gunESPLocaleUnbind then gunESPLocaleUnbind(); gunESPLocaleUnbind = nil end
         if EterniumState.gunBB and EterniumState.gunBB.Parent then EterniumState.gunBB:Destroy() end
         EterniumState.gunBB = nil
         return
@@ -64,6 +66,7 @@ local function applyGunESP()
     if not g then
         if EterniumState.gunHL and EterniumState.gunHL.Parent then EterniumState.gunHL:Destroy() end
         EterniumState.gunHL = nil
+        if gunESPLocaleUnbind then gunESPLocaleUnbind(); gunESPLocaleUnbind = nil end
         if EterniumState.gunBB and EterniumState.gunBB.Parent then EterniumState.gunBB:Destroy() end
         EterniumState.gunBB = nil
         return
@@ -79,6 +82,7 @@ local function applyGunESP()
         EterniumState.gunHL = h
     end
     if not EterniumState.gunBB or not EterniumState.gunBB.Parent or EterniumState.gunBB.Parent ~= g then
+        if gunESPLocaleUnbind then gunESPLocaleUnbind(); gunESPLocaleUnbind = nil end
         if EterniumState.gunBB then EterniumState.gunBB:Destroy() end
         local bb = Instance.new("BillboardGui")
         bb.Size = UDim2.new(0, 160, 0, 24)
@@ -89,7 +93,18 @@ local function applyGunESP()
         local lbl = Instance.new("TextLabel")
         lbl.Size = UDim2.new(1, 0, 1, 0)
         lbl.BackgroundTransparency = 1
-        lbl.Text = "Gun dropped here!"
+        local gunLabelSource = "Gun dropped here!"
+        local function updateGunLabel()
+            local ok, result = pcall(function() return EterniumUI:Translate(gunLabelSource) end)
+            lbl.Text = ok and result or gunLabelSource
+        end
+        updateGunLabel()
+        if type(EterniumUI.OnLanguageChanged) == "function" then
+            gunESPLocaleUnbind = EterniumUI:OnLanguageChanged(updateGunLabel)
+            lbl.Destroying:Connect(function()
+                if gunESPLocaleUnbind then gunESPLocaleUnbind(); gunESPLocaleUnbind = nil end
+            end)
+        end
         lbl.TextColor3 = Color3.fromRGB(255, 200, 0)
         lbl.Font = Enum.Font.Code
         lbl.TextSize = 13

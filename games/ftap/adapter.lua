@@ -239,7 +239,7 @@ local function registerNativeControl(group, nativeMethod, kind, id, suppliedOpti
         ClearTextOnFocus = options.ClearTextOnFocus,
         ButtonText = options.ButtonText or "Run",
         Disabled = options.Disabled == true,
-        TranslateValues = false,
+        TranslateValues = options.TranslateValues ~= false and options.SpecialType ~= "Player",
         Callback = function(value, ...)
             local publicValue = multi and fromNativeMulti(value) or value
             if type(callback) == "function" then callback(publicValue, ...) end
@@ -582,16 +582,29 @@ function Library:AddDraggableLabel(text)
     label.Font = Enum.Font.GothamMedium
     label.TextSize = 13
     label.TextColor3 = Color3.fromRGB(242, 243, 245)
-    label.Text = stripMarkup(text)
+    local sourceText = stripMarkup(text)
+    local function updateText()
+        local ok, result = pcall(function() return EterniumUI:Translate(sourceText) end)
+        label.Text = ok and result or sourceText
+    end
+    updateText()
     label.Visible = true
     label.Parent = gui
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0, 8)
     corner.Parent = label
+    local unbindLocale = type(EterniumUI.OnLanguageChanged) == "function" and EterniumUI:OnLanguageChanged(updateText) or nil
     local proxy = { Label = label }
     function proxy:SetVisible(value) label.Visible = value == true end
-    function proxy:SetText(value) label.Text = stripMarkup(value) end
-    function proxy:Destroy() if label.Parent then label:Destroy() end end
+    function proxy:SetText(value)
+        sourceText = stripMarkup(value)
+        updateText()
+    end
+    function proxy:Destroy()
+        if unbindLocale then unbindLocale(); unbindLocale = nil end
+        if label.Parent then label:Destroy() end
+    end
+    ActiveDraggables[#ActiveDraggables + 1] = proxy
     return proxy
 end
 function Library:AddDraggableButton(text, callback)
@@ -604,7 +617,12 @@ function Library:AddDraggableButton(text, callback)
     button.TextColor3 = Color3.fromRGB(242, 243, 245)
     button.Font = Enum.Font.GothamMedium
     button.TextSize = 13
-    button.Text = stripMarkup(text)
+    local sourceText = stripMarkup(text)
+    local function updateText()
+        local ok, result = pcall(function() return EterniumUI:Translate(sourceText) end)
+        button.Text = ok and result or sourceText
+    end
+    updateText()
     button.AutoButtonColor = false
     button.BorderSizePixel = 0
     button.Parent = gui
@@ -636,8 +654,12 @@ function Library:AddDraggableButton(text, callback)
     UserInputService.InputEnded:Connect(function(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then dragging = false end
     end)
+    local unbindLocale = type(EterniumUI.OnLanguageChanged) == "function" and EterniumUI:OnLanguageChanged(updateText) or nil
     local proxy = { Button = button }
-    function proxy:Destroy() if button.Parent then button:Destroy() end end
+    function proxy:Destroy()
+        if unbindLocale then unbindLocale(); unbindLocale = nil end
+        if button.Parent then button:Destroy() end
+    end
     ActiveDraggables[#ActiveDraggables + 1] = proxy
     return proxy
 end

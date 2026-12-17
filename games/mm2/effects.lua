@@ -164,6 +164,7 @@ end
 
 local protectedWeaponDisplayRoots = setmetatable({}, { __mode = "k" })
 local protectedWeaponDisplayObjects = setmetatable({}, { __mode = "k" })
+local reconcileProtectedHeadlessObjects
 
 local function isWeaponDisplayName(name)
     local normalized = tostring(name or ""):lower():gsub("[^%w]", "")
@@ -191,7 +192,10 @@ end
 local function refreshWeaponDisplayProtection()
     local displays = workspace:FindFirstChild("WeaponDisplays")
     if displays then
+        protectedWeaponDisplayRoots[displays] = true
+        protectedWeaponDisplayObjects[displays] = true
         for _, object in ipairs(displays:GetDescendants()) do
+            protectedWeaponDisplayObjects[object] = true
             if isWeaponDisplayName(object.Name) then
                 protectWeaponRoot(object)
             end
@@ -209,12 +213,49 @@ local function refreshWeaponDisplayProtection()
     scanContainer(LocalPlayer:FindFirstChildOfClass("Backpack"))
 end
 
+local weaponDisplayRoot = workspace:FindFirstChild("WeaponDisplays")
+if weaponDisplayRoot then
+    weaponDisplayRoot.DescendantAdded:Connect(function(object)
+        protectedWeaponDisplayObjects[object] = true
+        if reconcileProtectedHeadlessObjects then task.defer(reconcileProtectedHeadlessObjects) end
+        local ancestor = object
+        while ancestor and ancestor ~= weaponDisplayRoot do
+            if isWeaponDisplayName(ancestor.Name) then
+                protectWeaponRoot(ancestor)
+                break
+            end
+            ancestor = ancestor.Parent
+        end
+    end)
+end
+
+workspace.ChildAdded:Connect(function(child)
+    if child.Name == "WeaponDisplays" then
+        protectedWeaponDisplayRoots[child] = true
+        protectedWeaponDisplayObjects[child] = true
+        child.DescendantAdded:Connect(function(object)
+            protectedWeaponDisplayObjects[object] = true
+            if reconcileProtectedHeadlessObjects then task.defer(reconcileProtectedHeadlessObjects) end
+            local ancestor = object
+            while ancestor and ancestor ~= child do
+                if isWeaponDisplayName(ancestor.Name) then
+                    protectWeaponRoot(ancestor)
+                    break
+                end
+                ancestor = ancestor.Parent
+            end
+        end)
+    end
+end)
+
 local function isProtectedWeaponDisplay(object, includeContainers)
     if not object then return false end
     refreshWeaponDisplayProtection()
     if protectedWeaponDisplayObjects[object] then return true end
     local current = object
     while current do
+        if current.Name == "WeaponDisplays" and current.Parent == workspace then return true end
+        if current.Name == "GunDisplay" or current.Name == "KnifeDisplay" then return true end
         if isWeaponDisplayName(current.Name) and (current:IsA("Model") or current:IsA("Tool") or current:IsA("Accessory") or current:IsA("BasePart")) then
             return true
         end
@@ -290,6 +331,21 @@ local function startAccessoryRemoval(character)
     end
 end
 
+local function restoreHeadlessRecord(object, record)
+    if not object or not record then return end
+    if record.connections then
+        for _, connection in pairs(record.connections) do
+            if connection then pcall(function() connection:Disconnect() end) end
+        end
+    end
+    if object.Parent and record.values then
+        for property, original in pairs(record.values) do
+            pcall(function() object[property] = original end)
+        end
+    end
+    EterniumState.headlessOriginals[object] = nil
+end
+
 local function trackHeadlessProperty(object, property)
     if not object or not object.Parent or isProtectedWeaponDisplay(object) then return end
     local record = EterniumState.headlessOriginals[object]
@@ -330,12 +386,22 @@ local function hideHeadlessPart(head)
     end
 end
 
+reconcileProtectedHeadlessObjects = function()
+    refreshWeaponDisplayProtection()
+    for object, record in pairs(EterniumState.headlessOriginals) do
+        if object and isProtectedWeaponDisplay(object) then
+            restoreHeadlessRecord(object, record)
+        end
+    end
+end
+
 local function applyHeadless()
     if not EterniumVisualSettings.Headless then
         disconnectHeadlessTracking()
         return true
     end
 
+    reconcileProtectedHeadlessObjects()
     local character = LocalPlayer.Character
     if not character then return false end
 

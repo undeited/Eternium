@@ -125,60 +125,46 @@ MiscTab:AddButton({ Title = "Teleport to Sheriff", Description = "Teleport to th
     end
 end })
 
-MiscTab:AddButton({ Title = "Server Hop", Description = "Join a populated public server", ButtonText = "Hop", Callback = function()
+MiscTab:AddButton({ Title = "Server Hop", Description = "Join a populated public server with open slots", ButtonText = "Hop", Callback = function()
     task.spawn(function()
         local placeId = game.PlaceId
-        if not placeId then return end
         local candidates = {}
         local cursor = ""
-        local pageCount = 0
-        local maxPages = 10
-        local minPlayers = 6
-        while pageCount < maxPages and not hubClosing do
-            local url = string.format(
-                "https://games.roblox.com/v1/Games/%d/servers/Public?sortOrder=Asc&limit=100&cursor=%s",
-                placeId,
-                HttpService:UrlEncode(cursor)
-            )
+        for page = 1, 10 do
+            if hubClosing then return end
+            local url = string.format("https://games.roblox.com/v1/Games/%d/servers/Public?sortOrder=Desc&limit=100%s", placeId, cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or "")
             local success, body = pcall(function() return game:HttpGet(url) end)
             if not success then break end
-            local data
-            local decoded = pcall(function() data = HttpService:JSONDecode(body) end)
-            if not decoded or not data or type(data.data) ~= "table" then break end
+            local decoded, data = pcall(function() return HttpService:JSONDecode(body) end)
+            if not decoded or type(data) ~= "table" or type(data.data) ~= "table" then break end
             for _, server in ipairs(data.data) do
-                if server.id ~= game.JobId and server.playing < server.maxPlayers then
-                    table.insert(candidates, { id = server.id, playing = server.playing })
+                local playing = tonumber(server.playing)
+                local maximum = tonumber(server.maxPlayers)
+                if server.id and server.id ~= game.JobId and playing and maximum and playing < maximum and playing >= 2 then
+                    table.insert(candidates, { id = server.id, playing = playing, free = maximum - playing })
                 end
             end
             cursor = data.nextPageCursor or ""
             if cursor == "" then break end
-            pageCount = pageCount + 1
             task.wait(0.1)
         end
-        if #candidates == 0 or hubClosing then
-            EterniumUI:Notify({ Title = "Misc", Content = "No available servers found.", Style = "Warning", Duration = 3 })
+        if hubClosing then return end
+        table.sort(candidates, function(a, b)
+            if a.playing ~= b.playing then return a.playing > b.playing end
+            return a.free > b.free
+        end)
+        if #candidates == 0 then
+            EterniumUI:Notify({ Title = "Misc", Content = "No suitable non-full servers with at least 2 players were found.", Style = "Warning", Duration = 3 })
             return
         end
-        table.sort(candidates, function(a, b) return a.playing > b.playing end)
-        local selected = {}
-        local fallback = {}
-        for _, server in ipairs(candidates) do
-            if server.playing >= minPlayers then
-                table.insert(selected, server.id)
-            else
-                table.insert(fallback, server.id)
-            end
-        end
-        if #selected == 0 then selected = fallback end
-        for _, serverId in ipairs(selected) do
+        for _, candidate in ipairs(candidates) do
             if hubClosing then return end
-            local success = pcall(function()
-                TeleportService:TeleportToPlaceInstance(placeId, serverId, LocalPlayer)
-            end)
+            EterniumUI:Notify({ Title = "Misc", Content = "Trying an open server with " .. candidate.playing .. " players.", Style = "Info", Duration = 3 })
+            local success = pcall(function() TeleportService:TeleportToPlaceInstance(placeId, candidate.id, LocalPlayer) end)
             if success then return end
-            task.wait(0.5)
+            task.wait(0.4)
         end
-        pcall(function() TeleportService:Teleport(placeId) end)
+        EterniumUI:Notify({ Title = "Misc", Content = "Could not teleport to the available servers.", Style = "Error", Duration = 3 })
     end)
 end })
 
@@ -314,6 +300,7 @@ local miscFloatPart = nil
 local miscFloatConnection = nil
 local miscFloatInputConnections = {}
 local miscFloatGui = nil
+local miscFloatLocaleBindings = {}
 local miscFloatControls = { increase = false, decrease = false, isTyping = false }
 
 local function miscStopFloat()
@@ -326,6 +313,8 @@ local function miscStopFloat()
         pcall(function() connection:Disconnect() end)
     end
     table.clear(miscFloatInputConnections)
+    for _, unbind in ipairs(miscFloatLocaleBindings) do pcall(unbind) end
+    table.clear(miscFloatLocaleBindings)
     if miscFloatPart then
         pcall(function() miscFloatPart:Destroy() end)
         miscFloatPart = nil
@@ -354,7 +343,14 @@ local function miscCreateFloatGui()
         button.Position = UDim2.new(1, -24, y, 0)
         button.Size = UDim2.fromOffset(68, 44)
         button.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-        button.Text = label
+        local function updateButtonText()
+            local ok, result = pcall(function() return EterniumUI:Translate(label) end)
+            button.Text = ok and result or label
+        end
+        updateButtonText()
+        if type(EterniumUI.OnLanguageChanged) == "function" then
+            table.insert(miscFloatLocaleBindings, EterniumUI:OnLanguageChanged(updateButtonText))
+        end
         button.TextColor3 = Color3.new(1, 1, 1)
         button.TextScaled = true
         button.Font = Enum.Font.GothamBold

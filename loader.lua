@@ -43,7 +43,7 @@ local function IsNotFoundResponse(Source)
 end
 
 local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/version.txt"
-local FALLBACK_VERSION = "1.1.4"
+local FALLBACK_VERSION = "1.2.1"
 
 local function NormalizeVersion(Source)
     if type(Source) ~= "string" then

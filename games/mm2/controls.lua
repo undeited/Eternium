@@ -623,29 +623,48 @@ ServerTab:AddSection({ Title = "Server" })
 ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = function()
     pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
 end })
-ServerTab:AddButton({ Title = "Server Hop", Description = "Join the smallest available server", ButtonText = "Hop", Callback = function()
-    local ok, result = pcall(function()
-        local url = "https://games.roblox.com/v1/Games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
-        return HttpService:JSONDecode(game:HttpGet(url))
-    end)
-    if not ok or not result or not result.data then
-        EterniumUI:Notify({ Title = "Server", Content = "Could not fetch the server list.", Style = "Error", Duration = 3 })
-        return
-    end
-    local pick = nil
-    for _, srv in ipairs(result.data) do
-        if srv.id ~= game.JobId and tonumber(srv.playing) < tonumber(srv.maxPlayers) then
-            if not pick or (tonumber(srv.playing) or 0) < (tonumber(pick.playing) or 0) then pick = srv end
+local function hopToBestAvailableServer()
+    task.spawn(function()
+        local placeId = game.PlaceId
+        local candidates = {}
+        local cursor = ""
+        for page = 1, 10 do
+            local url = string.format("https://games.roblox.com/v1/Games/%d/servers/Public?sortOrder=Desc&limit=100%s", placeId, cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or "")
+            local ok, body = pcall(function() return game:HttpGet(url) end)
+            if not ok then break end
+            local decoded, data = pcall(function() return HttpService:JSONDecode(body) end)
+            if not decoded or type(data) ~= "table" or type(data.data) ~= "table" then break end
+            for _, server in ipairs(data.data) do
+                local playing = tonumber(server.playing)
+                local maximum = tonumber(server.maxPlayers)
+                if server.id and server.id ~= game.JobId and playing and maximum and playing < maximum and playing >= 2 then
+                    table.insert(candidates, { id = server.id, playing = playing, free = maximum - playing, maximum = maximum })
+                end
+            end
+            cursor = data.nextPageCursor or ""
+            if cursor == "" then break end
+            task.wait(0.1)
         end
-    end
-    if not pick then
-        EterniumUI:Notify({ Title = "Server", Content = "No open servers found.", Style = "Warning", Duration = 3 })
-        return
-    end
-    EterniumUI:Notify({ Title = "Server", Content = "Hopping to a server with " .. tostring(pick.playing) .. " players.", Style = "Info", Duration = 3 })
-    task.wait(0.3)
-    pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, LocalPlayer) end)
-end })
+        if eterniumClosing then return end
+        table.sort(candidates, function(a, b)
+            if a.playing ~= b.playing then return a.playing > b.playing end
+            return a.free > b.free
+        end)
+        if #candidates == 0 then
+            EterniumUI:Notify({ Title = "Server", Content = "No suitable non-full servers with at least 2 players were found.", Style = "Warning", Duration = 3 })
+            return
+        end
+        for _, candidate in ipairs(candidates) do
+            if eterniumClosing then return end
+            EterniumUI:Notify({ Title = "Server", Content = "Trying an open server with " .. candidate.playing .. " players.", Style = "Info", Duration = 3 })
+            local ok = pcall(function() TeleportService:TeleportToPlaceInstance(placeId, candidate.id, LocalPlayer) end)
+            if ok then return end
+            task.wait(0.4)
+        end
+        EterniumUI:Notify({ Title = "Server", Content = "Could not teleport to the available servers.", Style = "Error", Duration = 3 })
+    end)
+end
+ServerTab:AddButton({ Title = "Server Hop", Description = "Find a populated server with open slots", ButtonText = "Hop", Callback = hopToBestAvailableServer })
 
 EterniumWindow:BuildAppearanceSection(SettingsTab)
 
