@@ -9627,6 +9627,29 @@ local function getFade()
     if not gp then return nil end
     return gp:FindFirstChild("Fade")
 end
+local function isLocalPlayerInLobby()
+    local character = LocalPlayer.Character
+    if not character then return false end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    local lobby = workspace:FindFirstChild("RegularLobby") or workspace:FindFirstChild("Lobby")
+    if not lobby then return false end
+    if character:IsDescendantOf(lobby) then return true end
+    if not root then return false end
+    local ok, cf, size = pcall(function()
+        if lobby:IsA("BasePart") then
+            return lobby.CFrame, lobby.Size
+        end
+        return lobby:GetBoundingBox()
+    end)
+    if not ok or not cf or not size then return false end
+    local point = cf:PointToObjectSpace(root.Position)
+    local half = size * 0.5
+    local dx = math.max(math.abs(point.X) - half.X, 0)
+    local dy = math.max(math.abs(point.Y) - half.Y, 0)
+    local dz = math.max(math.abs(point.Z) - half.Z, 0)
+    return Vector3.new(dx, dy, dz).Magnitude <= 90
+end
+
 local function clearHL(p)
     if EterniumState.highlights[p] then EterniumState.highlights[p]:Destroy(); EterniumState.highlights[p] = nil end
     if EterniumState.tags[p] then
@@ -9652,7 +9675,7 @@ local function findGunDrop()
     return workspace:FindFirstChild("GunDrop", true)
 end
 local function applyGunESP()
-    if not EterniumESPSettings.Gun then
+    if isLocalPlayerInLobby() or not EterniumESPSettings.Gun then
         if EterniumState.gunHL and EterniumState.gunHL.Parent then EterniumState.gunHL:Destroy() end
         EterniumState.gunHL = nil
         if EterniumState.gunBB and EterniumState.gunBB.Parent then EterniumState.gunBB:Destroy() end
@@ -9861,7 +9884,7 @@ local function clearItemHL(itemType)
 end
 
 local function applyItemESP(itemType)
-    local isEnabled = itemType == "Coin" and EterniumESPSettings.Coin
+    local isEnabled = not isLocalPlayerInLobby() and itemType == "Coin" and EterniumESPSettings.Coin
     local color = EterniumESPSettings.CoinColor
     if not isEnabled then
         clearItemHL(itemType)
@@ -9925,6 +9948,7 @@ end)
 
 local function applyESP(plr)
     if plr == LocalPlayer then return end
+    if isLocalPlayerInLobby() then clearHL(plr); return end
     local char = plr.Character
     if not char then clearHL(plr); return end
     if not EterniumState.roundActive then clearHL(plr); return end
@@ -10062,12 +10086,35 @@ local function applyESP(plr)
     end
 end
 function refreshESP()
+    if isLocalPlayerInLobby() then
+        clearAllHL()
+        applyGunESP()
+        applyItemESP("Coin")
+        clearBeam()
+        for _, highlight in ipairs(EterniumState.trapHLs) do
+            if highlight and highlight.Parent then highlight:Destroy() end
+        end
+        table.clear(EterniumState.trapHLs)
+        return
+    end
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LocalPlayer then applyESP(p) end
     end
     applyGunESP()
     applyItemESP("Coin")
 end
+
+task.spawn(function()
+    local wasInLobby = false
+    while not eterniumClosing do
+        task.wait(0.25)
+        local inLobby = isLocalPlayerInLobby()
+        if inLobby ~= wasInLobby then
+            wasInLobby = inLobby
+            refreshESP()
+        end
+    end
+end)
 
 local function resetRound()
     EterniumState.roundActive = false
@@ -10313,7 +10360,7 @@ local function beamPath(from, to, tChar)
     return pts
 end
 local function updateBeam()
-    if not EterniumESPSettings.Beam then
+    if isLocalPlayerInLobby() or not EterniumESPSettings.Beam then
         if #EterniumState.beamSegs > 0 then clearBeam() end
         return
     end
@@ -13487,7 +13534,7 @@ workspace.DescendantAdded:Connect(function(obj)
             end
         end
     end
-    if EterniumESPSettings.Trap and obj.Name == "Trap" then
+    if EterniumESPSettings.Trap and not isLocalPlayerInLobby() and obj.Name == "Trap" then
         local hl = Instance.new("Highlight")
         hl.Name = "EterniumTrapESP"
         hl.Adornee = obj
