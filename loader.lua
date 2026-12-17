@@ -560,6 +560,35 @@ local function DestroyLoadingScreen(Screen, Animate)
     end)
 end
 
+local LoadingScreenSuccess, LoadingScreenResult = pcall(CreateLoadingScreen, SelectedGame.Name)
+if LoadingScreenSuccess then
+    State.LoadingScreen = LoadingScreenResult
+end
+
+function State.Cleanup()
+    if State.Cleaning or State.Cleaned then
+        return
+    end
+
+    State.Cleaning = true
+    State.Active = false
+
+    local Callbacks = State.CleanupCallbacks
+    State.CleanupCallbacks = {}
+
+    for Index = #Callbacks, 1, -1 do
+        local Callback = Callbacks[Index]
+        if type(Callback) == "function" then
+            pcall(Callback)
+        end
+    end
+
+    ShutdownUI(State.UI)
+    DestroyLoadingScreen(State.LoadingScreen, false)
+    State.Cleaning = false
+    ClearState(State)
+end
+
 local function AbortLoad()
     State.ExecuteFinished = true
     State.UI = nil
