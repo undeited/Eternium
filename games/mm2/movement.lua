@@ -158,4 +158,3 @@ local function teleportMap()
     my.CFrame = spawns:GetChildren()[1].CFrame
     return true
 end
-

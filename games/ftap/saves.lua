@@ -12,11 +12,8 @@ end
 function SaveManager:IgnoreThemeSettings()
     return true
 end
-function SaveManager:BuildConfigSection(tab)
-    if type(tab) == "table" and type(tab.AddRightGroupbox) == "function" then
-        local section = tab:AddRightGroupbox("Configuration")
-        section:AddLabel("Configuration, themes, and interface settings are managed by EterniumUI.")
-    end
+function SaveManager:BuildConfigSection()
+    return true
 end
 function SaveManager:LoadAutoloadConfig()
     return true

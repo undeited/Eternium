@@ -811,7 +811,6 @@ task.spawn(function()
     end
 end)
 
-
 local eterniumShutdownComplete = false
 EterniumUI._EterniumShutdown = function()
     if eterniumShutdownComplete then return end
@@ -993,8 +992,5 @@ EterniumUI._EterniumShutdown = function()
 end
 
 EterniumWindow.AutoSave = true
-pcall(function()
-    EterniumWindow:SaveConfig(EterniumWindow.CurrentConfig or "default")
-end)
 
 EterniumUI:Notify({ Title = "Eternium", Content = "Loaded v" .. ETERNIUM_VERSION, Style = "Success", Duration = 3 })

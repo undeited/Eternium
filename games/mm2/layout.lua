@@ -23,4 +23,3 @@ EterniumWindow._EterniumTrollTab = EterniumWindow:AddTab({ Title = "Troll", Icon
 EterniumWindow._EterniumMiscTab = EterniumWindow:AddTab({ Title = "Misc", Icon = "settings" })
 local ServerTab = EterniumWindow:AddTab({ Title = "Server", Icon = "globe" })
 local EmotesTab = EterniumWindow:AddTab({ Title = "Emotes", Icon = "star" })
-

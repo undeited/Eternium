@@ -1,19 +1,28 @@
 local GameScripts = {
     [142823291] = {
-        Name = "MM2",
+        Name = "Murder Mystery 2",
         Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua",
     },
     [6961824067] = {
-        Name = "FTAP",
+        Name = "Fling Things and People",
         Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/ftap.lua",
+    },
+    [12645083079] = {
+        Name = "Giant Simulator: REBORN",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
+    },
+    [3623096087] = {
+        Name = "Muscle Legends",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
+    },
+    [107778070777162] = {
+        Name = "Steal an Egg",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua",
     },
 }
 
 local function Report(Message)
     local Text = "[Eternium] " .. tostring(Message)
-    if type(warn) == "function" then
-        pcall(warn, Text)
-    end
     pcall(function()
         game:GetService("StarterGui"):SetCore("SendNotification", {
             Title = "Eternium",
@@ -36,7 +45,7 @@ end
 local CurrentPlaceId = game.PlaceId
 local SelectedGame = GameScripts[CurrentPlaceId]
 if not SelectedGame then
-    Report("Unsupported PlaceId: " .. tostring(CurrentPlaceId) .. ". Join MM2 or FTAP before executing.")
+    Report("Unsupported PlaceId: " .. tostring(CurrentPlaceId) .. ". Join a supported Eternium game before executing.")
     return
 end
 

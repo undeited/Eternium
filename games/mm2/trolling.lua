@@ -417,7 +417,6 @@ TrollTab:AddButton({
     end,
 })
 
-
 local autoFlingConnection = RunService.Heartbeat:Connect(function()
     if hubClosing or EterniumWindow.Minimized or not trollIsRoundActive() then return end
     local now = tick()
@@ -444,7 +443,4 @@ local autoFlingConnection = RunService.Heartbeat:Connect(function()
     end
 end)
 
-
-
 MiscTab:AddSection({ Title = "Role Tools" })
-

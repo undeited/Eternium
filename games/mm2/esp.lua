@@ -773,4 +773,3 @@ local function beamStop()
     if EterniumState.beamConn then EterniumState.beamConn:Disconnect(); EterniumState.beamConn = nil end
     clearBeam()
 end
-

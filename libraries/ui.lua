@@ -1271,7 +1271,7 @@ local EterniumUI_Visual = {
 }
 local EterniumUI_TITLEBAR_HEIGHT = 54
 local EterniumUI_NOTIFY_WIDTH = 300
-local EterniumUI_ConfigFolder = "EazyUI_Configs"
+local EterniumUI_ConfigFolder = "Eternium_Data"
 
 local function EterniumUI_KeyFilePath(configId)
     local safeId = tostring(configId or "global"):gsub("[^%w%-_]", "_")
@@ -2753,10 +2753,10 @@ local function EterniumUI_ConfigDirectory(configId)
     return EterniumUI_ConfigFolder .. "/" .. tostring(configId)
 end
 local function EterniumUI_ConfigPath(configId, name)
-    return EterniumUI_ConfigDirectory(configId) .. "/" .. name .. ".json"
+    return EterniumUI_ConfigFolder .. "/" .. tostring(configId) .. ".json"
 end
 local function EterniumUI_LegacyConfigPath(configId, name)
-    return EterniumUI_ConfigFolder .. "/" .. tostring(configId) .. "_" .. name .. ".json"
+    return EterniumUI_ConfigFolder .. "/" .. tostring(configId) .. ".json"
 end
 local function EterniumUI_EnsureConfigDirectory(configId)
     if not isfolder(EterniumUI_ConfigFolder) then makefolder(EterniumUI_ConfigFolder) end
@@ -8553,7 +8553,7 @@ function EterniumUI:CreateWindow(options)
                 return false, tostring(data)
             end
             local pending = { data = data }
-            local scheduled, timer = pcall(task.delay, 1, function()
+            local scheduled, timer = pcall(task.delay, 0.35, function()
                 if EterniumUI_Destroyed or self._pendingSaves[configName] ~= pending then return end
                 local ok, err = EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, pending.data)
                 pending.timer = nil
@@ -8912,9 +8912,8 @@ function EterniumUI:Destroy()
     if EterniumUI_DestroyState.complete then return true end
     if EterniumUI_Destroying then return false, "Destruction is already in progress" end
     for _, window in ipairs(EterniumUI_Windows) do
-        if type(window._SaveWindowPosition) == "function" then
-            pcall(window._SaveWindowPosition, window)
-        end
+        if type(window.FlushSaves) == "function" then pcall(window.FlushSaves, window) end
+        if type(window._SaveWindowPosition) == "function" then pcall(window._SaveWindowPosition, window) end
     end
     EterniumUI_Destroying = true
     local ok, err = pcall(function()

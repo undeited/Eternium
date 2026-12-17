@@ -469,4 +469,3 @@ local function miscCleanup()
 end
 
 EterniumWindow._EterniumCleanup = miscCleanup
-

@@ -676,4 +676,3 @@ local function setupKillEffect()
         end))
     end))
 end
-
