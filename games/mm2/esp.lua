@@ -463,6 +463,7 @@ local function applyESP(plr)
         EterniumState.tags[plr] = nil
     end
 end
+local clearBeam
 function refreshESP()
     if isLocalPlayerInLobby() then
         clearAllHL()
@@ -679,7 +680,7 @@ local function bindPlayerRoles(p)
     end)
 end
 
-local function clearBeam()
+clearBeam = function()
     for _, seg in ipairs(EterniumState.beamSegs) do
         if seg.beam then seg.beam:Destroy() end
         if seg.a then seg.a:Destroy() end

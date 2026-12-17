@@ -11,3 +11,5 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/undeited/eternium/ref
 - [Fling Things And People](https://www.roblox.com/games/6961824067/Fling-Things-and-People)
 - [Muscle Legends](https://www.roblox.com/games/3623096087/Muscle-Legends)
 - [Steal An Egg](https://www.roblox.com/games/107778070777162/Steal-An-Egg)
+
+Lucide icons use the complete [lucide-roblox-direct](https://github.com/notpoiu/lucide-roblox-direct) sprite registry. On first use, Eternium fetches the pinned registry and its prebuilt sprite sheets. Executors with local asset-cache APIs save the sheets for later use; other supported environments use the registry’s hosted Roblox image assets. Internet access is required for the initial load.
