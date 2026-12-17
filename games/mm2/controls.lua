@@ -649,7 +649,7 @@ ServerTab:AddButton({ Title = "Server Hop", Description = "Join the smallest ava
     pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, LocalPlayer) end)
 end })
 
-EterniumWindow:BuildAppearanceSection(EterniumWindow._EterniumMiscTab)
+EterniumWindow:BuildAppearanceSection(SettingsTab)
 
 workspace.DescendantAdded:Connect(function(obj)
     if eterniumClosing then return end

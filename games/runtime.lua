@@ -78,7 +78,7 @@ local Hub = {
     MathUtils = MathUtils,
     BASE_URL = BASE_URL,
     SettingsFile = "eternium/state_" .. profile.Key .. ".json",
-    ToggleKey = "RightControl",
+    ToggleKey = "Z",
     Config = {
         colors = {
             innocent = Color3.fromRGB(0, 255, 0),
@@ -87,7 +87,7 @@ local Hub = {
         },
         cooldowns = { autoShoot = 0.3, autoKillAll = 1, autoFling = 2 },
         themes = EterniumUI:ListThemes(),
-        toggleKey = "RightControl",
+        toggleKey = "Z",
     },
 }
 eternium = Hub
@@ -164,8 +164,8 @@ local Window = EterniumUI:CreateWindow({
     SubTitle = profile.Name,
     Size = UDim2.fromOffset(760, 560),
     SidebarWidth = 188,
-    MinimizeKey = Enum.KeyCode.RightControl,
-    SearchEnabled = true,
+    MinimizeKey = Enum.KeyCode.Z,
+    SearchEnabled = false,
     TwoColumns = true,
     Layout = { TwoColumns = true, PagePadding = 16, ColumnGap = 14, MinColumnWidth = 236 },
     Theme = Hub.CurrentTheme,
@@ -182,15 +182,12 @@ if Window.Frame then
     end))
 end
 
-local appearance = Window:AddTab({ Title = "Appearance", Icon = "palette" })
-appearance:AddDropdown({
-    Title = "Theme",
-    Description = "Choose the Eternium appearance",
-    Values = themes,
-    Default = Hub.CurrentTheme,
-    Flag = "hub_" .. profile.Key .. "_appearance_theme",
-    Callback = function(value) Hub.ApplyTheme(value) end,
-})
+EterniumUI:OnThemeChanged(function(name)
+    Hub.CurrentTheme = name
+    Hub.SaveSettings()
+end)
+local settings = Window:AddTab({ Title = "Settings", Icon = "settings" })
+Window:BuildAppearanceSection(settings)
 
 local loaded, failed = 0, 0
 for _, path in ipairs(profile.Modules) do

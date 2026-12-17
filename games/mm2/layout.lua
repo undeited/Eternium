@@ -1,11 +1,11 @@
 local EterniumWindow = EterniumUI:CreateWindow({
     Name = "Eternium",
-    SearchEnabled = true,
+    SearchEnabled = false,
     SubTitle = "by Coolio",
     Size = UDim2.fromOffset(760, 560),
     TwoColumns = true,
     Layout = { PagePadding = 18, ColumnGap = 18, MinColumnWidth = 230 },
-    MinimizeKey = Enum.KeyCode.RightShift,
+    MinimizeKey = Enum.KeyCode.Z,
     ConfigId = "Eternium_MM2",
     AutoLoad = true,
     NotifyPosition = "BottomRight",
@@ -23,3 +23,4 @@ EterniumWindow._EterniumTrollTab = EterniumWindow:AddTab({ Title = "Troll", Icon
 EterniumWindow._EterniumMiscTab = EterniumWindow:AddTab({ Title = "Misc", Icon = "settings" })
 local ServerTab = EterniumWindow:AddTab({ Title = "Server", Icon = "globe" })
 local EmotesTab = EterniumWindow:AddTab({ Title = "Emotes", Icon = "star" })
+local SettingsTab = EterniumWindow:AddTab({ Title = "Settings", Icon = "settings" })

@@ -188,8 +188,23 @@ local function startAccessoryRemoval(character)
     end
 end
 
+local function isProtectedWeaponDisplay(object)
+    if not object then return false end
+    local displays = workspace:FindFirstChild("WeaponDisplays")
+    if not displays then return false end
+    local gunDisplay = displays:FindFirstChild("GunDisplay")
+    local knifeDisplay = displays:FindFirstChild("KnifeDisplay")
+    if gunDisplay and (object == gunDisplay or object:IsDescendantOf(gunDisplay)) then
+        return true
+    end
+    if knifeDisplay and (object == knifeDisplay or object:IsDescendantOf(knifeDisplay)) then
+        return true
+    end
+    return false
+end
+
 local function trackHeadlessProperty(object, property)
-    if not object or not object.Parent then return end
+    if not object or not object.Parent or isProtectedWeaponDisplay(object) then return end
     local record = EterniumState.headlessOriginals[object]
     if not record then
         record = { values = {}, connections = {} }
@@ -218,7 +233,7 @@ local function trackHeadlessProperty(object, property)
 end
 
 local function hideHeadlessPart(head)
-    if not head or not head:IsA("BasePart") then return end
+    if not head or not head:IsA("BasePart") or isProtectedWeaponDisplay(head) then return end
     trackHeadlessProperty(head, "Transparency")
     trackHeadlessProperty(head, "LocalTransparencyModifier")
     for _, object in ipairs(head:GetDescendants()) do

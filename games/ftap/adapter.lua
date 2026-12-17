@@ -483,11 +483,11 @@ function Library:CreateWindow(options)
         Size = UDim2.fromOffset(760, 560),
         TwoColumns = true,
         Layout = { PagePadding = 18, ColumnGap = 18, MinColumnWidth = 230 },
-        MinimizeKey = Enum.KeyCode.RightShift,
+        MinimizeKey = Enum.KeyCode.Z,
         ConfigId = "Eternium_FTAP",
         AutoLoad = true,
         NotifyPosition = "BottomRight",
-        SearchEnabled = true,
+        SearchEnabled = false,
         Theme = options.Theme,
     })
     assert(NativeWindow, "EterniumUI could not create the FTAP window")
@@ -519,7 +519,12 @@ function Library:CreateWindow(options)
             icon = title.Icon
             title = title.Title
         end
-        local nativeTab = nativeAddTab(self, { Title = stripMarkup(title or "Tab"), Icon = icon })
+        local cleanTitle = stripMarkup(title or "Tab")
+        local nativeTab = nativeAddTab(self, { Title = cleanTitle, Icon = icon })
+        if cleanTitle:lower() == "settings" and not self._eterniumSettingsBuilt then
+            self._eterniumSettingsBuilt = true
+            self:BuildAppearanceSection(nativeTab)
+        end
         local proxy = makeTabProxy(nativeTab)
         Library.Tabs[#Library.Tabs + 1] = proxy
         return proxy

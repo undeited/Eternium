@@ -55,7 +55,7 @@ local EterniumUI_Locale = {
     ClearAutoload = "Clear Autoload", ClearAutoloadDesc = "Back to loading default",
     DeleteConfig = "Delete Config", DeleteConfigDesc = "Delete the selected config",
     ResetDefaults = "Reset to Defaults", ResetDefaultsDesc = "Reset and save the default settings",
-    MinimizeKey = "Minimize Key", MinimizeKeyDesc = "Key to hide/show the hub",
+    MinimizeKey = "Toggle UI Key", MinimizeKeyDesc = "Key to show or hide the Eternium window",
     MinimizeMode = "Minimize Mode", MinimizeModeDesc = "How the window hides when minimized",
     Transparency = "Window Transparency", TransparencyDesc = "Adjust UI transparency (0-90%)",
     Theme = "Theme", ThemeDesc = "Change the UI theme",
@@ -72,7 +72,7 @@ local EterniumUI_Locale = {
     ConfigSavedAutoloadFailed = "Config '%s' was saved, but autoload failed: %s",
     ConfigDeletedAutoloadFailed = "Config deleted, but autoload could not be reset: %s",
     LegacyConfigManual = "Legacy file must be removed manually: %s",
-    KeyChanged = "Minimize key set to %s", ThemeChanged = "Switched to %s theme",
+    KeyChanged = "UI toggle key set to %s", ThemeChanged = "Switched to %s theme",
     KeyTimeout = "Timeout validating key.",
 }
 
@@ -105,7 +105,7 @@ local EterniumUI_Languages = {
         ClearAutoload = "Limpar carregamento automático", ClearAutoloadDesc = "Voltar a carregar a configuração padrão",
         DeleteConfig = "Excluir configuração", DeleteConfigDesc = "Excluir a configuração selecionada",
         ResetDefaults = "Restaurar padrões", ResetDefaultsDesc = "Restaurar e salvar as configurações padrão",
-        MinimizeKey = "Tecla para minimizar", MinimizeKeyDesc = "Tecla para ocultar ou mostrar a interface",
+        MinimizeKey = "Tecla para alternar a interface", MinimizeKeyDesc = "Tecla para mostrar ou ocultar a janela Eternium",
         MinimizeMode = "Modo de minimizar", MinimizeModeDesc = "Como a janela fica ao minimizar",
         Transparency = "Transparência da janela", TransparencyDesc = "Ajustar transparência da interface (0-90%)",
         Theme = "Tema", ThemeDesc = "Mudar o tema da interface",
@@ -122,7 +122,7 @@ local EterniumUI_Languages = {
         ConfigSavedAutoloadFailed = "Configuração '%s' salva, mas houve falha no carregamento automático: %s",
         ConfigDeletedAutoloadFailed = "Configuração excluída, mas não foi possível redefinir o carregamento automático: %s",
         LegacyConfigManual = "O arquivo antigo deve ser removido manualmente: %s",
-        KeyChanged = "Tecla para minimizar definida como %s", ThemeChanged = "Tema alterado para %s",
+        KeyChanged = "Tecla da interface definida como %s", ThemeChanged = "Tema alterado para %s",
         KeyTimeout = "Tempo esgotado ao validar a chave.",
     },
     es = {
@@ -149,7 +149,7 @@ local EterniumUI_Languages = {
         ClearAutoload = "Limpiar carga automática", ClearAutoloadDesc = "Volver a cargar la configuración predeterminada",
         DeleteConfig = "Eliminar configuración", DeleteConfigDesc = "Eliminar la configuración seleccionada",
         ResetDefaults = "Restaurar valores", ResetDefaultsDesc = "Restaurar y guardar los valores predeterminados",
-        MinimizeKey = "Tecla para minimizar", MinimizeKeyDesc = "Tecla para ocultar o mostrar la interfaz",
+        MinimizeKey = "Tecla para alternar la interfaz", MinimizeKeyDesc = "Tecla para mostrar u ocultar la ventana de Eternium",
         MinimizeMode = "Modo de minimizar", MinimizeModeDesc = "Cómo se oculta la ventana al minimizar",
         Transparency = "Transparencia de ventana", TransparencyDesc = "Ajustar la transparencia (0-90%)",
         Theme = "Tema", ThemeDesc = "Cambiar el tema de la interfaz",
@@ -166,7 +166,7 @@ local EterniumUI_Languages = {
         ConfigSavedAutoloadFailed = "Configuración '%s' guardada, pero falló la carga automática: %s",
         ConfigDeletedAutoloadFailed = "Configuración eliminada, pero no se pudo restablecer la carga automática: %s",
         LegacyConfigManual = "El archivo antiguo debe eliminarse manualmente: %s",
-        KeyChanged = "Tecla para minimizar: %s", ThemeChanged = "Tema cambiado a %s",
+        KeyChanged = "Tecla de interfaz establecida en %s", ThemeChanged = "Tema cambiado a %s",
         KeyTimeout = "Se agotó el tiempo para validar la clave.",
     },
 }
@@ -831,6 +831,11 @@ function EterniumUI:SetTheme(name)
     EterniumUI_ApplyThemeAndRepaint(name)
 end
 
+function EterniumUI:OnThemeChanged(callback)
+    if EterniumUI_Destroyed or type(callback) ~= "function" then return false end
+    return EterniumUI_OnThemeChange(callback)
+end
+
 function EterniumUI:GetTheme()
     return EterniumUI_CurrentThemeName
 end
@@ -1099,30 +1104,103 @@ local EterniumUI_IconSets = { lucide = {
     ["info"] = "rbxassetid://124560466474914",
 }, phosphor = {} }
 local EterniumUI_IconAliases = {
-    home = "house", edit = "pencil", refresh = "refresh-cw", sliders = "sliders-horizontal",
-    warning = "triangle-alert", unlock = "lock-open", error = "circle-x", success = "circle-check",
+    home = "house",
+    edit = "pencil",
+    refresh = "refresh-cw",
+    sliders = "sliders-horizontal",
+    warning = "triangle-alert",
+    unlock = "lock-open",
+    error = "circle-x",
+    success = "circle-check",
+    target = "crosshair",
+    dashboard = "layout-dashboard",
+    gym = "dumbbell",
+    auto = "activity",
 }
 local EterniumUI_IconGlyphs = {
-    house = "⌂", crosshair = "◎", palette = "◉", eye = "◉", badge = "⬡", ["trending-up"] = "↗",
-    zap = "ϟ", navigation = "➤", users = "♟", globe = "◎", star = "★",
-    ["sliders-horizontal"] = "☷", info = "ⓘ", spline = "⌁", package = "▣",
-    ["flask-conical"] = "⚗", ["toggle-right"] = "◉", settings = "⚙",
-    ["person-standing"] = "♙", hand = "✋", shield = "⬡", ["venetian-mask"] = "◈",
-    shapes = "◇", funnel = "▽", ["scroll-text"] = "▤", ["volume-2"] = "♫",
-    ["dollar-sign"] = "$", ["circle-user-round"] = "◉", dock = "▥",
-    ["circle-slash"] = "⊘", tornado = "≋", group = "♟", ["file-image"] = "▧",
-    ["flask-conical"] = "⚗", ["hand-grab"] = "✊", ["cloudy"] = "☁",
-    ["radio-tower"] = "⌁", ["brick-wall-shield"] = "▦", ["shield-check"] = "✓",
-    ["shield-user"] = "♙", skull = "☠", table = "▦", user = "♙", bot = "▣",
-    camera = "▣", monitor = "▣", cpu = "▦", wrench = "⚒", anchor = "⚓",
-    apple = "●", ["audio-lines"] = "♫", ["bell-ring"] = "♧", bolt = "ϟ",
-    bomb = "✹", drama = "◈", salad = "❋", scroll = "▤", airplay = "▣",
-    ["chart-no-axes-combined"] = "▥", ["dollar-sign"] = "$",
+    activity = "∿",
+    airplay = "⇧",
+    anchor = "⚓",
+    apple = "●",
+    ["audio-lines"] = "♫",
+    badge = "⬡",
+    ["bell-ring"] = "♧",
+    bolt = "ϟ",
+    bomb = "✹",
+    bot = "▣",
+    ["brick-wall-shield"] = "▦",
+    camera = "◉",
+    ["chart-no-axes-combined"] = "▥",
+    ["chevron-down"] = "⌄",
+    ["circle-slash"] = "⊘",
+    ["circle-user-round"] = "◉",
+    cloudy = "☁",
+    cpu = "▦",
+    crosshair = "◎",
+    crown = "♛",
+    dock = "▥",
+    ["dollar-sign"] = "$",
+    drama = "◈",
+    dumbbell = "⊣",
+    eye = "◉",
+    ["file-image"] = "▧",
+    ["flask-conical"] = "⚗",
+    funnel = "▽",
+    globe = "◎",
+    group = "♟",
+    hand = "✋",
+    ["hand-grab"] = "✊",
+    house = "⌂",
+    ["layout-dashboard"] = "▦",
+    monitor = "▣",
+    package = "▣",
+    palette = "◉",
+    ["person-standing"] = "♙",
+    ["radio-tower"] = "⌁",
+    salad = "❋",
+    scroll = "▤",
+    ["scroll-text"] = "▤",
+    search = "⌕",
+    settings = "⚙",
+    shapes = "◇",
+    shield = "⬡",
+    ["shield-check"] = "✓",
+    ["shield-user"] = "♙",
+    skull = "☠",
+    ["sliders-horizontal"] = "☷",
+    spline = "⌁",
+    sprout = "✿",
+    star = "★",
+    swords = "⚔",
+    table = "▦",
+    ["toggle-right"] = "◉",
+    tornado = "≋",
+    ["trending-up"] = "↗",
+    user = "♙",
+    users = "♟",
+    ["venetian-mask"] = "◈",
+    ["volume-2"] = "♫",
+    wrench = "⚒",
+    zap = "ϟ",
+    info = "ⓘ",
+    pencil = "✎",
+    ["refresh-cw"] = "↻",
+    ["triangle-alert"] = "!",
+    ["lock-open"] = "♙",
+    ["circle-x"] = "×",
+    ["circle-check"] = "✓",
 }
+local function EterniumUI_NormalizeIcon(icon)
+    if type(icon) ~= "string" then return nil end
+    local _, name = icon:match("^(%w+):(.+)$")
+    name = (name or icon):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    name = name:gsub("[%s_]+", "-")
+    return EterniumUI_IconAliases[name] or name
+end
 local function EterniumUI_IconGlyph(icon)
-    if type(icon) ~= "string" then return "•" end
-    local name = icon:lower():gsub("^lucide:", ""):gsub(" ", "-")
-    return EterniumUI_IconGlyphs[name] or "•"
+    local name = EterniumUI_NormalizeIcon(icon)
+    if not name then return "•" end
+    return EterniumUI_IconGlyphs[name] or name:sub(1, 1):upper()
 end
 local EterniumUI_IconState, EterniumUI_IconTask = "idle", nil
 local EterniumUI_IconWatchers = setmetatable({}, { __mode = "k" })
@@ -1130,8 +1208,9 @@ local EterniumUI_IconWatchers = setmetatable({}, { __mode = "k" })
 local function EterniumUI_ResolveIcon(icon)
     if type(icon) == "string" then
         if icon:match("^rbxassetid://%d+$") then return icon end
-        local set, name = icon:match("^(%w+):(.+)$")
-        set, name = (set or "lucide"):lower(), (name or icon):lower():gsub(" ", "-")
+        local set = icon:match("^(%w+):")
+        set = (set or "lucide"):lower()
+        local name = EterniumUI_NormalizeIcon(icon)
         local iconSet = EterniumUI_IconSets[set]
         if not iconSet then return nil end
         local asset = iconSet[name]
@@ -1182,7 +1261,9 @@ local function EterniumUI_CreateIcon(parent, icon, size)
     img.Parent = parent
     if type(icon) == "string" and not icon:match("^rbxassetid://%d+$") then EterniumUI_LoadIconList() end
     EterniumUI_SetIconImage(img, icon)
-    if type(icon) == "string" and not EterniumUI_ResolveIcon(icon) then
+    local symbolicIcon = type(icon) == "string" and not icon:match("^rbxassetid://%d+$")
+    local normalizedIcon = symbolicIcon and EterniumUI_NormalizeIcon(icon) or nil
+    if normalizedIcon and normalizedIcon ~= "search" and normalizedIcon ~= "chevron-down" then
         img.BackgroundTransparency = 1
         local glyph = Instance.new("TextLabel")
         glyph.Name = "EterniumUI_IconGlyph"
@@ -1196,11 +1277,22 @@ local function EterniumUI_CreateIcon(parent, icon, size)
         glyph.TextXAlignment = Enum.TextXAlignment.Center
         glyph.TextYAlignment = Enum.TextYAlignment.Center
         glyph.Parent = img
-        img:GetPropertyChangedSignal("ImageColor3"):Connect(function()
-            if glyph.Parent then glyph.TextColor3 = img.ImageColor3 end
-        end)
+        local function syncGlyph()
+            if not glyph.Parent then return end
+            local imageLoaded = false
+            if img.Image ~= "" then
+                local ok, loaded = pcall(function() return img.IsLoaded end)
+                imageLoaded = ok and loaded == true
+            end
+            glyph.Visible = img.Image == "" or not imageLoaded
+            glyph.TextColor3 = img.ImageColor3
+        end
+        img:GetPropertyChangedSignal("Image"):Connect(syncGlyph)
+        img:GetPropertyChangedSignal("IsLoaded"):Connect(syncGlyph)
+        img:GetPropertyChangedSignal("ImageColor3"):Connect(syncGlyph)
+        syncGlyph()
     end
-    if icon == "chevron-down" or icon == "search" then
+    if normalizedIcon == "chevron-down" or normalizedIcon == "search" then
         local fallback = Instance.new("Frame")
         fallback.Name = "EterniumUI_IconFallback"
         fallback.Size = UDim2.fromScale(1, 1)
@@ -1221,7 +1313,7 @@ local function EterniumUI_CreateIcon(parent, icon, size)
             table.insert(parts, stroke)
         end
         local ringStroke
-        if icon == "chevron-down" then
+        if normalizedIcon == "chevron-down" then
             part(-2.3, 0, 6, 1.5, 45)
             part(2.3, 0, 6, 1.5, -45)
         else
@@ -1259,6 +1351,13 @@ local function EterniumUI_CreateIcon(parent, icon, size)
         img.Destroying:Connect(function() EterniumUI_IconWatchers[img] = nil end)
     end
     return img
+end
+
+local function EterniumUI_HasIcon(icon)
+    if not icon then return false end
+    if icon.Image ~= "" then return true end
+    local glyph = icon:FindFirstChild("EterniumUI_IconGlyph")
+    return glyph ~= nil and glyph.Visible
 end
 
 local EterniumUI_Visual = {
@@ -3659,7 +3758,7 @@ function EterniumUI:CreateWindow(options)
     if options.Language then EterniumUI:SetLanguage(options.Language) end
     if options.Theme then EterniumUI:SetTheme(options.Theme) end
     local EterniumUI_Size = options.Size or UDim2.fromOffset(760, 500)
-    local EterniumUI_MinKey = options.MinimizeKey or Enum.KeyCode.RightControl
+    local EterniumUI_MinKey = options.MinimizeKey or Enum.KeyCode.Z
     local EterniumUI_MinMods = type(options.MinimizeModifiers) == "string" and options.MinimizeModifiers or ""
     local EterniumUI_MinMode = options.MinimizeMode or "fade"
     local EterniumUI_TransparencyStrength = math.clamp(tonumber(options.TransparencyStrength) or 0.4, 0, 1)
@@ -3960,6 +4059,10 @@ function EterniumUI:CreateWindow(options)
         if EterniumUI_Window._transparencySlider then EterniumUI_Window._transparencySlider:Set(EterniumUI_GlobalTransparency * 100, true) end
         if EterniumUI_Window._minimizeModeDropdown then EterniumUI_Window._minimizeModeDropdown:Set(EterniumUI_Window.MinimizeMode == "shrink" and "Shrink" or "Fade", true) end
         if type(data._minimize_key) == "table" and type(data._minimize_key.value) == "string" then
+            if data._minimize_key.value == "RightShift" or data._minimize_key.value == "RightControl" then
+                data._minimize_key.value = "Z"
+                data._minimize_key.mods = ""
+            end
             local key = Enum.KeyCode[data._minimize_key.value]
             if key then EterniumUI_MinKey = key; EterniumUI_MinMods = type(data._minimize_key.mods) == "string" and data._minimize_key.mods or "" end
         end
@@ -4588,10 +4691,12 @@ function EterniumUI:CreateWindow(options)
         dockSearch.ZIndex = 17
         dockSearch.Parent = dockSearchSurface
 
+        dockSearchSurface.Visible = searchEnabled
+        local dockListTop = searchEnabled and 86 or 48
         local dockList = Instance.new("ScrollingFrame")
         dockList.Name = "EterniumUI_DockList"
-        dockList.Position = UDim2.fromOffset(8, 86)
-        dockList.Size = UDim2.new(1, -16, 1, -94)
+        dockList.Position = UDim2.fromOffset(8, dockListTop)
+        dockList.Size = UDim2.new(1, -16, 1, -(dockListTop + 8))
         dockList.BackgroundTransparency = 1
         dockList.BorderSizePixel = 0
         dockList.ScrollBarThickness = 3
@@ -4617,8 +4722,8 @@ function EterniumUI:CreateWindow(options)
 
         local dockEmpty = Instance.new("TextLabel")
         dockEmpty.Name = "EterniumUI_DockEmpty"
-        dockEmpty.Position = UDim2.fromOffset(12, 86)
-        dockEmpty.Size = UDim2.new(1, -24, 1, -94)
+        dockEmpty.Position = UDim2.fromOffset(12, dockListTop)
+        dockEmpty.Size = UDim2.new(1, -24, 1, -(dockListTop + 8))
         dockEmpty.BackgroundTransparency = 1
         dockEmpty.Text = EterniumUI_Locale.NoTabs
         dockEmpty.Font = EterniumUI_Brand.FontBody
@@ -5593,7 +5698,7 @@ function EterniumUI:CreateWindow(options)
         end)
 
         local function updateSidebarTab(data)
-            local hasIcon = data.Icon and data.Icon.Image ~= ""
+            local hasIcon = EterniumUI_HasIcon(data.Icon)
             local buttonWidth = data.DockWidth or data.Button.Size.X.Offset
             local showIcon = hasIcon and buttonWidth >= 40 + sidebarTextSize
             data.IconInitial.Visible = false
@@ -5612,7 +5717,7 @@ function EterniumUI:CreateWindow(options)
             data.Label.TextXAlignment = Enum.TextXAlignment.Center
         end
         local function measureDockTab(data, touchTarget)
-            local hasIcon = data.Icon and data.Icon.Image ~= ""
+            local hasIcon = EterniumUI_HasIcon(data.Icon)
             local mobile = EterniumUI_Window._mobile == true
             local minimum = mobile and touchTarget or 78
             local padding = mobile and (hasIcon and 40 or 16) or (hasIcon and 44 or 28)
@@ -5718,7 +5823,7 @@ function EterniumUI:CreateWindow(options)
             local panelHeader = EterniumUI_Window._mobile and touchTarget or 40
             local searchBoxHeight = EterniumUI_Window._mobile and touchTarget or 36
             local searchTop = panelHeader + 4
-            local listTop = searchTop + searchBoxHeight + 6
+            local listTop = searchEnabled and (searchTop + searchBoxHeight + 6) or searchTop
             dockPanelTitle.Position = UDim2.fromOffset(16, 0)
             dockPanelTitle.Size = UDim2.new(1, -(panelHeader + 28), 0, panelHeader)
             dockClose.Position = UDim2.new(1, -4, 0, 0)
@@ -8718,7 +8823,7 @@ function EterniumUI:CreateWindow(options)
                 update()
                 return control
             end
-            localized(tab:AddSection({ Title = EterniumUI_Locale.Appearance }), "Appearance")
+            tab:AddSection({ Title = "Interface" })
             EterniumUI_Window._minimizeKeyBind = localized(tab:AddKeybind({
                 Title = EterniumUI_Locale.MinimizeKey, Description = EterniumUI_Locale.MinimizeKeyDesc,
                 Flag = "_minimize_key", Default = EterniumUI_MinKey, DefaultMods = EterniumUI_MinMods,
