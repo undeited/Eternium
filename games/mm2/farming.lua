@@ -22,8 +22,16 @@ function stopFarming()
     restoreNormalGravity()
 end
 
+local function canCollectFarmItem(farmType)
+    if not farmType or isLocalPlayerInLobby() then return false end
+    if not EterniumFarmSettings.On or EterniumFarmSettings.Type ~= farmType then return false end
+    if not EterniumState.roundActive or LocalPlayer:GetAttribute("Alive") == false then return false end
+    local hum = getLocalHumanoid()
+    return hum ~= nil and hum.Health > 0
+end
+
 local function startFarming()
-    if EterniumState.farm.active then return end
+    if EterniumState.farm.active or not canCollectFarmItem(EterniumFarmSettings.Type) then return end
     local hrp = getRootPart()
     local hum = getLocalHumanoid()
     if not hrp or not hum then return end
@@ -46,7 +54,7 @@ local function startFarming()
 end
 
 local function farmTween(hrp, point, speed)
-    if not hrp or not hrp.Parent then return false end
+    if not hrp or not hrp.Parent or not canCollectFarmItem(EterniumFarmSettings.Type) then return false end
     if EterniumState.farm.tween then pcall(function() EterniumState.farm.tween:Cancel() end); EterniumState.farm.tween = nil end
     local pose = hrp:FindFirstChild("FarmPose")
     if pose then pose.Enabled = false end
@@ -59,17 +67,18 @@ local function farmTween(hrp, point, speed)
     local conn = tw.Completed:Connect(function() finished = true end)
     tw:Play()
     local startedAt = os.clock()
-    while not finished and os.clock() - startedAt < duration + 1 do
+    while not finished and os.clock() - startedAt < duration + 1 and canCollectFarmItem(EterniumFarmSettings.Type) do
         RunService.Heartbeat:Wait()
     end
     conn:Disconnect()
     if EterniumState.farm.tween == tw then EterniumState.farm.tween = nil end
     if not finished then pcall(function() tw:Cancel() end) end
     if pose and pose.Parent then pose.Enabled = true end
-    return finished
+    return finished and canCollectFarmItem(EterniumFarmSettings.Type)
 end
 
 local function farmContact(hrp, item, farmType)
+    if not canCollectFarmItem(farmType) then return false end
     if not hrp or not item or not item.Parent then return false end
     if not isItemCollectible(item, farmType) then return false end
     if (hrp.Position - item.Position).Magnitude > 6 then return false end
@@ -92,10 +101,10 @@ task.spawn(function()
                 local h = getLocalHumanoid()
                 if h and h.Health <= 0 then alive = false end
             end
-            if EterniumFarmSettings.On and farmType and not EterniumState.farm.allDone and alive and EterniumState.roundActive then
+            if canCollectFarmItem(farmType) and not EterniumState.farm.allDone and alive then
                 local container = findTargetContainer(farmType)
                 local item, dist = findNearestItem(container, farmType)
-                if item and EterniumFarmSettings.On and EterniumFarmSettings.Type == farmType then
+                if item and canCollectFarmItem(farmType) then
                     EterniumState.farm.seen = true
                     local vis = item:FindFirstChild("CoinVisual")
                     EterniumState.farm.coinId = item:GetAttribute("CoinID") or item:GetAttribute("CandyID")
@@ -110,7 +119,7 @@ task.spawn(function()
                         farmStartNoclip()
                         if EterniumState.farm.holdConn then EterniumState.farm.holdConn:Disconnect() end
                         EterniumState.farm.holdConn = RunService.Heartbeat:Connect(function()
-                            if not EterniumFarmSettings.On or not hrp.Parent then return end
+                            if not hrp.Parent or not canCollectFarmItem(farmType) then return end
                             hrp.Velocity = Vector3.zero
                             hrp.RotVelocity = Vector3.zero
                             local g = hrp:FindFirstChild("FarmGravity")
@@ -124,19 +133,23 @@ task.spawn(function()
                         else
                             local travelY = coinPos.Y - FARM_DEPTH
                             farmTween(hrp, Vector3.new(coinPos.X, travelY, coinPos.Z), FARM_SPEED)
-                            farmContact(hrp, item, farmType)
-                            task.wait(0.4)
-                            if EterniumFarmSettings.On and EterniumFarmSettings.Type == farmType and item and item.Parent and isItemCollectible(item, farmType) then
-                                if farmContact(hrp, item, farmType) then task.wait(0.35) end
-                            end
-                            if EterniumFarmSettings.On and EterniumFarmSettings.Type == farmType and item and item.Parent and isItemCollectible(item, farmType) then
-                                local lx = hrp.CFrame.LookVector
-                                local alt = Vector3.new(coinPos.X + lx.X * 0.4, travelY - 0.5, coinPos.Z + lx.Z * 0.4)
-                                farmTween(hrp, alt, FARM_SPEED)
+                            if not canCollectFarmItem(farmType) then
+                                stopFarming()
+                            else
                                 farmContact(hrp, item, farmType)
-                                task.wait(0.25)
+                                task.wait(0.4)
+                                if canCollectFarmItem(farmType) and item and item.Parent and isItemCollectible(item, farmType) then
+                                    if farmContact(hrp, item, farmType) then task.wait(0.35) end
+                                end
+                                if canCollectFarmItem(farmType) and item and item.Parent and isItemCollectible(item, farmType) then
+                                    local lx = hrp.CFrame.LookVector
+                                    local alt = Vector3.new(coinPos.X + lx.X * 0.4, travelY - 0.5, coinPos.Z + lx.Z * 0.4)
+                                    farmTween(hrp, alt, FARM_SPEED)
+                                    farmContact(hrp, item, farmType)
+                                    task.wait(0.25)
+                                end
+                                if canCollectFarmItem(farmType) then markCoinDone(item) end
                             end
-                            markCoinDone(item)
                         end
                         task.wait(0.1)
                         if EterniumState.farm.holdConn then EterniumState.farm.holdConn:Disconnect(); EterniumState.farm.holdConn = nil end
@@ -159,7 +172,7 @@ end)
 task.spawn(function()
     while not eterniumClosing do
         task.wait(0.5)
-        if EterniumFarmSettings.On and not EterniumState.farm.bagBusy and EterniumState.farm.allDone and LocalPlayer:GetAttribute("Alive") ~= false then
+        if EterniumFarmSettings.On and not isLocalPlayerInLobby() and EterniumState.roundActive and not EterniumState.farm.bagBusy and EterniumState.farm.allDone and LocalPlayer:GetAttribute("Alive") ~= false then
             EterniumState.farm.bagBusy = true
             stopFarming()
             local murderer = isLocalMurderer()

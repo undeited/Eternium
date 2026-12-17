@@ -467,6 +467,10 @@ local function setFarm(type, state)
         EterniumState.farm.bagBusy = false
         task.spawn(function()
             task.wait(0.3)
+            if isLocalPlayerInLobby() then
+                EterniumUI:Notify({ Title = "Farm", Content = "Enabled. Waiting until you leave the lobby and a round starts.", Style = "Info", Duration = 3 })
+                return
+            end
             local c = findTargetContainer(type)
             local total, collectible = 0, 0
             if c then total, collectible = countItems(c, type) end
@@ -502,7 +506,9 @@ task.spawn(function()
             local mm = math.floor((elapsed % 3600) / 60)
             local ss = math.floor(elapsed % 60)
             local statusText = "Waiting for round"
-            if EterniumState.farm.allDone then
+            if isLocalPlayerInLobby() then
+                statusText = "In lobby"
+            elseif EterniumState.farm.allDone then
                 statusText = "Bag full"
             elseif EterniumState.farm.active then
                 statusText = "Farming"
