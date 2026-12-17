@@ -1,6 +1,6 @@
 local GameScripts = {
     [142823291] = {
-        Name = "Murder Mystery 2",
+        Name = "MM2",
         Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua",
     },
     [6961824067] = {
@@ -9,8 +9,24 @@ local GameScripts = {
     },
 }
 
-local SelectedGame = GameScripts[game.PlaceId]
+local function Report(Message)
+    local Text = "[Eternium] " .. tostring(Message)
+    if type(warn) == "function" then
+        pcall(warn, Text)
+    end
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "Eternium",
+            Text = Text:sub(1, 450),
+            Duration = 8,
+        })
+    end)
+end
+
+local CurrentPlaceId = game.PlaceId
+local SelectedGame = GameScripts[CurrentPlaceId]
 if not SelectedGame then
+    Report("Unsupported PlaceId: " .. tostring(CurrentPlaceId) .. ". Join MM2 or FTAP before executing.")
     return
 end
 
@@ -21,11 +37,9 @@ local function GetExecutionEnvironment()
             return Environment
         end
     end
-
     if type(shared) == "table" then
         return shared
     end
-
     return _G
 end
 
@@ -36,7 +50,6 @@ local ExistingState = ExecutionEnvironment[StateKey]
 local function ClearState(State)
     State.Active = false
     State.Cleaned = true
-
     if ExecutionEnvironment[StateKey] == State then
         ExecutionEnvironment[StateKey] = nil
     end
@@ -46,13 +59,11 @@ local function ShutdownUI(UI)
     if type(UI) ~= "table" then
         return
     end
-
     if type(UI._EterniumShutdown) == "function" then
         pcall(UI._EterniumShutdown)
     elseif type(UI.Unload) == "function" then
         pcall(UI.Unload, UI)
     end
-
     if type(UI.Destroy) == "function" then
         pcall(UI.Destroy, UI)
     end
@@ -60,11 +71,10 @@ end
 
 if type(ExistingState) == "table" and ExistingState.Active then
     ExistingState.StopRequested = true
-
     if type(ExistingState.Cleanup) == "function" then
         pcall(ExistingState.Cleanup)
     end
-
+    Report("The active session was stopped.")
     return
 end
 
@@ -77,14 +87,12 @@ local State = {
     UI = nil,
     CleanupCallbacks = {},
 }
-
 ExecutionEnvironment[StateKey] = State
 
 function State:RegisterCleanup(Callback)
     if type(Callback) ~= "function" or self.Cleaned then
         return false
     end
-
     table.insert(self.CleanupCallbacks, Callback)
     return true
 end
@@ -93,55 +101,65 @@ function State.Cleanup()
     if State.Cleaning or State.Cleaned then
         return
     end
-
     State.Cleaning = true
     State.Active = false
-
     local Callbacks = State.CleanupCallbacks
     State.CleanupCallbacks = {}
-
     for Index = #Callbacks, 1, -1 do
         local Callback = Callbacks[Index]
         if type(Callback) == "function" then
             pcall(Callback)
         end
     end
-
     ShutdownUI(State.UI)
     State.Cleaning = false
     ClearState(State)
 end
 
-local function AbortLoad()
+local function AbortLoad(Message)
     State.ExecuteFinished = true
-    State.UI = nil
+    if Message then
+        Report(Message)
+    end
     State.Cleanup()
 end
 
 local ScriptUrl = SelectedGame.Url
-if type(ScriptUrl) ~= "string" or ScriptUrl == "" or ScriptUrl:find("PASTE_", 1, true) then
-    AbortLoad()
+if type(ScriptUrl) ~= "string" or ScriptUrl == "" then
+    AbortLoad("The " .. SelectedGame.Name .. " loader URL is missing.")
     return
 end
 
 local FetchSuccess, ScriptSource = pcall(function()
     return game:HttpGet(ScriptUrl)
 end)
-
-if not FetchSuccess or type(ScriptSource) ~= "string" or ScriptSource == "" then
-    AbortLoad()
+if not FetchSuccess then
+    AbortLoad("Could not download " .. SelectedGame.Name .. ": " .. tostring(ScriptSource))
+    return
+end
+if type(ScriptSource) ~= "string" or ScriptSource == "" then
+    AbortLoad("GitHub returned an empty " .. SelectedGame.Name .. " loader.")
     return
 end
 
-local CompileSuccess, ExecuteScript = pcall(loadstring, ScriptSource)
-if not CompileSuccess or type(ExecuteScript) ~= "function" then
-    AbortLoad()
+local CompileSuccess, ExecuteScript, CompileError = pcall(loadstring, ScriptSource, "@Eternium/" .. SelectedGame.Name)
+if not CompileSuccess then
+    AbortLoad("Could not compile the " .. SelectedGame.Name .. " loader: " .. tostring(ExecuteScript))
+    return
+end
+if type(ExecuteScript) ~= "function" then
+    AbortLoad("Could not compile the " .. SelectedGame.Name .. " loader: " .. tostring(CompileError))
     return
 end
 
 local ExecuteSuccess, ExecutionResult = pcall(ExecuteScript)
 State.ExecuteFinished = true
 State.UI = ExecutionEnvironment.EterniumUI or ExecutionEnvironment.EazyUI or ExecutionEnvironment.Library
+
+if not ExecuteSuccess then
+    AbortLoad(SelectedGame.Name .. " failed to start: " .. tostring(ExecutionResult))
+    return
+end
 
 if type(ExecutionResult) == "function" then
     State:RegisterCleanup(ExecutionResult)
@@ -156,19 +174,21 @@ end
 
 if State.UI and type(State.UI._EterniumShutdown) == "function" then
     local OriginalShutdown = State.UI._EterniumShutdown
-
     State.UI._EterniumShutdown = function(...)
         local ShutdownSuccess, ShutdownResult = pcall(OriginalShutdown, ...)
         ClearState(State)
-
         if not ShutdownSuccess then
             error(ShutdownResult, 0)
         end
-
         return ShutdownResult
     end
 end
 
-if not ExecuteSuccess or State.StopRequested then
+if not State.UI then
+    AbortLoad(SelectedGame.Name .. " returned without registering EterniumUI. Check the UI module and game loader.")
+    return
+end
+
+if State.StopRequested then
     State.Cleanup()
 end
