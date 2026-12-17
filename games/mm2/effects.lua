@@ -146,6 +146,10 @@ local function stopAccessoryRemoval(restore)
         state.connection = nil
     end
     for accessory, record in pairs(state.detached) do
+        if record.weaponConnection then
+            pcall(function() record.weaponConnection:Disconnect() end)
+            record.weaponConnection = nil
+        end
         if restore and accessory and accessory.Parent == nil then
             local parent = record.parent
             local canRestore = parent ~= nil and parent.Parent ~= nil
@@ -161,19 +165,49 @@ end
 local protectedWeaponDisplayRoots = setmetatable({}, { __mode = "k" })
 local protectedWeaponDisplayObjects = setmetatable({}, { __mode = "k" })
 
+local function isWeaponDisplayName(name)
+    local normalized = tostring(name or ""):lower():gsub("[^%w]", "")
+    return normalized:find("gun", 1, true) ~= nil or normalized:find("knife", 1, true) ~= nil
+end
+
+local function protectWeaponRoot(root)
+    if not root then return end
+    local protectedRoot = root
+    local ancestor = root.Parent
+    while ancestor do
+        if ancestor:IsA("Accessory") or ancestor:IsA("Tool") then
+            protectedRoot = ancestor
+            break
+        end
+        ancestor = ancestor.Parent
+    end
+    if protectedWeaponDisplayRoots[protectedRoot] then return end
+    protectedWeaponDisplayRoots[protectedRoot] = true
+    protectedWeaponDisplayObjects[protectedRoot] = true
+    for _, descendant in ipairs(protectedRoot:GetDescendants()) do
+        protectedWeaponDisplayObjects[descendant] = true
+    end
+end
+
 local function refreshWeaponDisplayProtection()
     local displays = workspace:FindFirstChild("WeaponDisplays")
-    if not displays then return end
-    for _, name in ipairs({ "GunDisplay", "KnifeDisplay" }) do
-        local display = displays:FindFirstChild(name)
-        if display then
-            protectedWeaponDisplayRoots[display] = true
-            protectedWeaponDisplayObjects[display] = true
-            for _, descendant in ipairs(display:GetDescendants()) do
-                protectedWeaponDisplayObjects[descendant] = true
+    if displays then
+        for _, object in ipairs(displays:GetDescendants()) do
+            if isWeaponDisplayName(object.Name) and (object:IsA("Model") or object:IsA("Tool") or object:IsA("Accessory") or object:IsA("BasePart")) then
+                protectWeaponRoot(object)
             end
         end
     end
+    local function scanContainer(container)
+        if not container then return end
+        for _, object in ipairs(container:GetDescendants()) do
+            if isWeaponDisplayName(object.Name) and (object:IsA("Model") or object:IsA("Tool") or object:IsA("Accessory") or object:IsA("BasePart")) then
+                protectWeaponRoot(object)
+            end
+        end
+    end
+    scanContainer(LocalPlayer.Character)
+    scanContainer(LocalPlayer:FindFirstChildOfClass("Backpack"))
 end
 
 local function isProtectedWeaponDisplay(object, includeContainers)
@@ -182,14 +216,15 @@ local function isProtectedWeaponDisplay(object, includeContainers)
     if protectedWeaponDisplayObjects[object] then return true end
     local current = object
     while current do
-        if current.Name == "GunDisplay" or current.Name == "KnifeDisplay" then
+        if isWeaponDisplayName(current.Name) and (current:IsA("Model") or current:IsA("Tool") or current:IsA("Accessory") or current:IsA("BasePart")) then
             return true
         end
+        if protectedWeaponDisplayObjects[current] then return true end
         current = current.Parent
     end
     if includeContainers then
         for _, descendant in ipairs(object:GetDescendants()) do
-            if descendant.Name == "GunDisplay" or descendant.Name == "KnifeDisplay" then
+            if protectedWeaponDisplayObjects[descendant] or (isWeaponDisplayName(descendant.Name) and (descendant:IsA("Model") or descendant:IsA("Tool") or descendant:IsA("Accessory") or descendant:IsA("BasePart"))) then
                 return true
             end
         end
@@ -203,6 +238,20 @@ local function isProtectedWeaponDisplay(object, includeContainers)
     return false
 end
 
+local function restoreProtectedAccessory(accessory, record, state)
+    if not accessory or state.detached[accessory] ~= record or not isProtectedWeaponDisplay(accessory, true) then return false end
+    local parent = record.parent
+    if parent and parent.Parent then
+        pcall(function() accessory.Parent = parent end)
+    end
+    if record.weaponConnection then
+        pcall(function() record.weaponConnection:Disconnect() end)
+        record.weaponConnection = nil
+    end
+    state.detached[accessory] = nil
+    return true
+end
+
 local function detachCharacterAccessory(accessory, character)
     if not accessory or not character or not accessory.Parent then return end
     if isProtectedWeaponDisplay(accessory, true) then return end
@@ -210,9 +259,17 @@ local function detachCharacterAccessory(accessory, character)
     if not accessory:IsDescendantOf(character) then return end
     local state = EterniumState.accessoryRemoval
     if state.detached[accessory] then return end
-    local originalParent = accessory.Parent
-    state.detached[accessory] = { parent = originalParent }
+    local record = { parent = accessory.Parent }
+    state.detached[accessory] = record
+    record.weaponConnection = accessory.DescendantAdded:Connect(function()
+        task.defer(function()
+            restoreProtectedAccessory(accessory, record, state)
+        end)
+    end)
     pcall(function() accessory.Parent = nil end)
+    task.delay(0.25, function()
+        restoreProtectedAccessory(accessory, record, state)
+    end)
 end
 
 local function startAccessoryRemoval(character)

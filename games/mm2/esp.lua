@@ -1,5 +1,4 @@
-local function isLocalPlayerInLobby()
-    local character = LocalPlayer.Character
+local function isCharacterInLobby(character)
     if not character then return false end
     local root = character:FindFirstChild("HumanoidRootPart")
     local lobby = workspace:FindFirstChild("RegularLobby") or workspace:FindFirstChild("Lobby")
@@ -19,6 +18,14 @@ local function isLocalPlayerInLobby()
     local dy = math.max(math.abs(point.Y) - half.Y, 0)
     local dz = math.max(math.abs(point.Z) - half.Z, 0)
     return Vector3.new(dx, dy, dz).Magnitude <= 90
+end
+
+local function isPlayerInLobby(player)
+    return player ~= nil and isCharacterInLobby(player.Character)
+end
+
+local function isLocalPlayerInLobby()
+    return isPlayerInLobby(LocalPlayer)
 end
 
 local function clearHL(p)
@@ -319,7 +326,7 @@ end)
 
 local function applyESP(plr)
     if plr == LocalPlayer then return end
-    if isLocalPlayerInLobby() then clearHL(plr); return end
+    if isLocalPlayerInLobby() or isPlayerInLobby(plr) then clearHL(plr); return end
     local char = plr.Character
     if not char then clearHL(plr); return end
     if not EterniumState.roundActive then clearHL(plr); return end
@@ -477,12 +484,29 @@ end
 
 task.spawn(function()
     local wasInLobby = false
+    local playerLobbyStates = {}
     while not eterniumClosing do
         task.wait(0.25)
         local inLobby = isLocalPlayerInLobby()
         if inLobby ~= wasInLobby then
             wasInLobby = inLobby
             refreshESP()
+        end
+        for _, player in ipairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                local targetInLobby = isPlayerInLobby(player)
+                if playerLobbyStates[player] ~= targetInLobby then
+                    playerLobbyStates[player] = targetInLobby
+                    if targetInLobby then
+                        clearHL(player)
+                    else
+                        applyESP(player)
+                    end
+                end
+            end
+        end
+        for player in pairs(playerLobbyStates) do
+            if player.Parent ~= Players then playerLobbyStates[player] = nil end
         end
     end
 end)
@@ -737,7 +761,7 @@ local function updateBeam()
     end
     local my = getRootPart()
     local m = getMurderer()
-    if not my or not m or not m.Character then clearBeam(); return end
+    if not my or not m or not m.Character or isPlayerInLobby(m) then clearBeam(); return end
     local tp = targetPart(m.Character)
     if not tp then clearBeam(); return end
     local pts = beamPath(my.Position, tp.Position, m.Character)

@@ -98,36 +98,6 @@ local function stopVoid()
     EterniumState.safeCF = nil
 end
 
-local EMOTES = {
-    { name = "Take the L", id = "74430100028293" },
-    { name = "Gamgam Style", id = "129764254213842" },
-    { name = "Fly", id = "77529400769588" },
-    { name = "Zombie Walk", id = "81931167118728" },
-    { name = "Jamal Brasil", id = "83796130837213" },
-    { name = "Headless Korblox", id = "84323682148776" },
-    { name = "Insane Bug", id = "86036950557685" },
-    { name = "Kick", id = "92249489340640" },
-    { name = "Mini Box", id = "113994067684875" },
-}
-local function playEmote(id)
-    local c = LocalPlayer.Character
-    if not c then return end
-    local h = c:FindFirstChildOfClass("Humanoid")
-    if not h then return end
-    local an = h:FindFirstChildOfClass("Animator")
-    if not an then return end
-    if EterniumState.emoteTrack then pcall(function() EterniumState.emoteTrack:Stop(0.1) end); EterniumState.emoteTrack = nil end
-    local anim = Instance.new("Animation")
-    anim.AnimationId = "rbxassetid://" .. id
-    local ok, track = pcall(function() return an:LoadAnimation(anim) end)
-    if ok and track then
-        track.Priority = Enum.AnimationPriority.Action
-        track.Looped = true
-        track:Play(0.1)
-        EterniumState.emoteTrack = track
-    end
-end
-
 local function teleportLobby()
     local my = getRootPart()
     if not my then return false end

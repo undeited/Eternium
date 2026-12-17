@@ -9,7 +9,7 @@ local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local LocalPlayer = Players.LocalPlayer
 
-local ETERNIUM_VERSION = EterniumUI.Version or "1.1.2"
+local ETERNIUM_VERSION = EterniumUI.Version or "1.1.3"
 local eterniumClosing = false
 
 local EterniumAimSettings = { Bone = "Head", Trigger = false, TriggerRange = 300, AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoThrow = false }
@@ -60,7 +60,7 @@ local EterniumState = {
     beamSegs = {}, beamConn = nil, beamTick = 0,
     fovGui = nil,
     highlights = {}, tags = {}, gunHL = nil, gunBB = nil, itemHLs = { Coin = {} }, trapHLs = {},
-    emoteTrack = nil, oldNamecall = nil,
+    oldNamecall = nil,
     ffOrig = {}, auraAssets = {}, auraParts = {},
     hatParts = {}, killConns = {},
     rtxOrig = nil, skyOrig = nil,

@@ -5,7 +5,7 @@ return function(EterniumUI, Window, Hub, GameKey)
         Autofarm = "activity",
         Combat = "swords",
         Visual = "eye",
-        Misc = "settings",
+        Misc = "sliders-horizontal",
         Gym = "dumbbell",
         Boss = "crown",
         Appearance = "palette",

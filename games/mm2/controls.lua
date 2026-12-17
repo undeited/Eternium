@@ -619,14 +619,6 @@ PlayersTab:AddButton({ Title = "Stop Spectating", Description = "Return to your 
     if h then workspace.CurrentCamera.CameraSubject = h end
 end })
 
-EmotesTab:AddSection({ Title = "Animations" })
-EmotesTab:AddButton({ Title = "Stop Emote", Description = "Stop the looping animation", ButtonText = "Stop", Callback = function()
-    if EterniumState.emoteTrack then pcall(function() EterniumState.emoteTrack:Stop(0.1) end); EterniumState.emoteTrack = nil end
-end })
-for _, e in ipairs(EMOTES) do
-    EmotesTab:AddButton({ Title = e.name, Description = "Loop this animation for everyone to see", ButtonText = "Play", Callback = function() playEmote(e.id) end })
-end
-
 ServerTab:AddSection({ Title = "Server" })
 ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = function()
     pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
@@ -772,7 +764,6 @@ LocalPlayer.CharacterAdded:Connect(function(char)
     EterniumState.murdererCache.plr = nil
     EterniumState.murdererCache.time = 0
     EterniumState.safeCF = nil
-    EterniumState.emoteTrack = nil
     EterniumState.spinGrip = nil
     if EterniumState.farm.holdConn then EterniumState.farm.holdConn:Disconnect(); EterniumState.farm.holdConn = nil end
     if EterniumState.farm.tween then pcall(function() EterniumState.farm.tween:Cancel() end); EterniumState.farm.tween = nil end
@@ -963,11 +954,6 @@ EterniumUI._EterniumShutdown = function()
         pcall(function() EterniumState.fovGui:Destroy() end)
         EterniumState.fovGui = nil
     end
-    if EterniumState.emoteTrack then
-        pcall(function() EterniumState.emoteTrack:Stop(0.1) end)
-        EterniumState.emoteTrack = nil
-    end
-
     local humanoid = getLocalHumanoid()
     if humanoid then
         pcall(function()

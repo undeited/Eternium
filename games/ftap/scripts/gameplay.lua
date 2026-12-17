@@ -3170,7 +3170,7 @@ Escape Timer: %*]]
             Blobman = v19:AddTab("<b>Blobman</b>", "venetian-mask"),
             Toys = v19:AddTab("<b>Toys</b>", "shapes"),
             Visual = v19:AddTab("<b>Visual</b>", "eye"),
-            Misc = v19:AddTab("<b>Misc</b>", "funnel"),
+            Misc = v19:AddTab("<b>Misc</b>", "sliders-horizontal"),
             Lists = v19:AddTab("<b>Lists</b>", "scroll-text"),
             Settings = v19:AddTab("<b>Settings</b>", "settings"),
         }
