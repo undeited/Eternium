@@ -23,6 +23,16 @@ local function Report(Message)
     end)
 end
 
+local function IsNotFoundResponse(Source)
+    if type(Source) ~= "string" then
+        return false
+    end
+    local FirstLine = (Source:match("^[^\r\n]*") or Source):lower():gsub("^%s+", "")
+    return FirstLine:find("404: not found", 1, true) ~= nil
+        or FirstLine == "not found"
+        or FirstLine:match('^%{"message"%s*:%s*"not found"') ~= nil
+end
+
 local CurrentPlaceId = game.PlaceId
 local SelectedGame = GameScripts[CurrentPlaceId]
 if not SelectedGame then
@@ -125,20 +135,19 @@ local function AbortLoad(Message)
 end
 
 local ScriptUrl = SelectedGame.Url
-if type(ScriptUrl) ~= "string" or ScriptUrl == "" then
-    AbortLoad("The " .. SelectedGame.Name .. " loader URL is missing.")
-    return
-end
-
 local FetchSuccess, ScriptSource = pcall(function()
     return game:HttpGet(ScriptUrl)
 end)
 if not FetchSuccess then
-    AbortLoad("Could not download " .. SelectedGame.Name .. ": " .. tostring(ScriptSource))
+    AbortLoad("Could not download " .. SelectedGame.Name .. " loader: " .. tostring(ScriptSource))
     return
 end
 if type(ScriptSource) ~= "string" or ScriptSource == "" then
     AbortLoad("GitHub returned an empty " .. SelectedGame.Name .. " loader.")
+    return
+end
+if IsNotFoundResponse(ScriptSource) then
+    AbortLoad("GitHub returned 404 for " .. ScriptUrl .. ". Check the filename and letter case in the repository.")
     return
 end
 
@@ -155,7 +164,6 @@ end
 local ExecuteSuccess, ExecutionResult = pcall(ExecuteScript)
 State.ExecuteFinished = true
 State.UI = ExecutionEnvironment.EterniumUI or ExecutionEnvironment.EazyUI or ExecutionEnvironment.Library
-
 if not ExecuteSuccess then
     AbortLoad(SelectedGame.Name .. " failed to start: " .. tostring(ExecutionResult))
     return
@@ -188,7 +196,6 @@ if not State.UI then
     AbortLoad(SelectedGame.Name .. " returned without registering EterniumUI. Check the UI module and game loader.")
     return
 end
-
 if State.StopRequested then
     State.Cleanup()
 end
