@@ -181,7 +181,6 @@ local function protectWeaponRoot(root)
         end
         ancestor = ancestor.Parent
     end
-    if protectedWeaponDisplayRoots[protectedRoot] then return end
     protectedWeaponDisplayRoots[protectedRoot] = true
     protectedWeaponDisplayObjects[protectedRoot] = true
     for _, descendant in ipairs(protectedRoot:GetDescendants()) do
@@ -193,7 +192,7 @@ local function refreshWeaponDisplayProtection()
     local displays = workspace:FindFirstChild("WeaponDisplays")
     if displays then
         for _, object in ipairs(displays:GetDescendants()) do
-            if isWeaponDisplayName(object.Name) and (object:IsA("Model") or object:IsA("Tool") or object:IsA("Accessory") or object:IsA("BasePart")) then
+            if isWeaponDisplayName(object.Name) then
                 protectWeaponRoot(object)
             end
         end
@@ -201,7 +200,7 @@ local function refreshWeaponDisplayProtection()
     local function scanContainer(container)
         if not container then return end
         for _, object in ipairs(container:GetDescendants()) do
-            if isWeaponDisplayName(object.Name) and (object:IsA("Model") or object:IsA("Tool") or object:IsA("Accessory") or object:IsA("BasePart")) then
+            if isWeaponDisplayName(object.Name) then
                 protectWeaponRoot(object)
             end
         end
