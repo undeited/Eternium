@@ -1,7 +1,25 @@
 local EterniumUI = (function()
 
 local EterniumUI = {}
-EterniumUI.Version = "1.0.0"
+local EterniumVersion = "1.1.2"
+local EterniumEnvironment
+if type(getgenv) == "function" then
+    local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)
+    if EnvironmentSuccess and type(EnvironmentResult) == "table" then
+        EterniumEnvironment = EnvironmentResult
+    end
+end
+if type(EterniumEnvironment) ~= "table" and type(shared) == "table" then
+    EterniumEnvironment = shared
+end
+if type(EterniumEnvironment) ~= "table" then
+    EterniumEnvironment = _G
+end
+local LoadedVersion = EterniumEnvironment.__ETERNIUM_VERSION
+if type(LoadedVersion) == "string" and LoadedVersion:match("^%d+%.%d+%.%d+[%w%.%+%-]*$") then
+    EterniumVersion = LoadedVersion
+end
+EterniumUI.Version = EterniumVersion
 local EterniumUI_Destroyed = false
 
 local TweenService = game:GetService("TweenService")

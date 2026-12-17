@@ -42,6 +42,21 @@ local function IsNotFoundResponse(Source)
         or FirstLine:match('^%{"message"%s*:%s*"not found"') ~= nil
 end
 
+local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/version.txt"
+local FALLBACK_VERSION = "1.1.2"
+
+local function NormalizeVersion(Source)
+    if type(Source) ~= "string" then
+        return nil
+    end
+    local Version = Source:gsub("^\239\187\191", ""):match("^%s*(.-)%s*$")
+    Version = Version:gsub("^[vV]", "")
+    if Version == "" or not Version:match("^%d+%.%d+%.%d+[%w%.%+%-]*$") then
+        return nil
+    end
+    return Version
+end
+
 local CurrentPlaceId = game.PlaceId
 local SelectedGame = GameScripts[CurrentPlaceId]
 if not SelectedGame then
@@ -63,6 +78,15 @@ local function GetExecutionEnvironment()
 end
 
 local ExecutionEnvironment = GetExecutionEnvironment()
+local VersionFetchSuccess, VersionSource = pcall(function()
+    return game:HttpGet(VERSION_URL)
+end)
+local CurrentVersion = VersionFetchSuccess and NormalizeVersion(VersionSource) or nil
+if not CurrentVersion or IsNotFoundResponse(VersionSource) then
+    CurrentVersion = FALLBACK_VERSION
+    Report("Could not read version.txt. Using fallback version " .. CurrentVersion .. ".")
+end
+ExecutionEnvironment.__ETERNIUM_VERSION = CurrentVersion
 local StateKey = "__EterniumLoaderState"
 local ExistingState = ExecutionEnvironment[StateKey]
 

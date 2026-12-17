@@ -9,7 +9,7 @@ local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local LocalPlayer = Players.LocalPlayer
 
-local ETERNIUM_VERSION = "1.1.1"
+local ETERNIUM_VERSION = EterniumUI.Version or "1.1.2"
 local eterniumClosing = false
 
 local EterniumAimSettings = { Bone = "Head", Trigger = false, TriggerRange = 300, AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoThrow = false }
