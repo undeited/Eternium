@@ -1,4 +1,4 @@
-local ModuleVersion = "1.3.3"
+local ModuleVersion = "1.3.4"
 local ModuleBaseUrl = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/"
 local UIModulePath = "libraries/ui.lua"
 local ModulePaths = {
@@ -75,6 +75,9 @@ end
 if type(EterniumUI) ~= "table" then
     error("Eternium's UI library did not return a table.", 0)
 end
+-- MM2 uses silent status handling instead of Roblox-style toast notifications.
+EterniumUI.Notify = function() end
+
 if type(EterniumUI.CreateWindow) ~= "function" or type(EterniumUI.ListThemes) ~= "function" then
     error("Eternium's UI library is missing required public methods. Replace libraries/ui.lua on GitHub main.", 0)
 end
