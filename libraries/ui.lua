@@ -10067,7 +10067,7 @@ EterniumUI._Internal.EterniumUI_AddStroke = function(parent, color, thickness, o
     s.Parent = parent
     table.insert(EterniumUI_StrokeSurf, s)
     s.Transparency = 0.72
-    EterniumUI_Paint(function()
+    EterniumUI._Internal.EterniumUI_Paint(function()
         if colorProvider then
             s.Color = colorProvider()
         elseif isTextObj and parent:IsA("TextBox") then
