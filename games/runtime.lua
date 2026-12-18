@@ -33,7 +33,7 @@ local function IsNotFound(source)
         or first:match('^%{"message"%s*:%s*"not found"') ~= nil
 end
 local function Download(path)
-    local url = BASE_URL .. path .. "?v=1.2.2"
+    local url = BASE_URL .. path .. "?v=1.2.3"
     local errors = {}
     for _, methodName in ipairs({ "HttpGet", "HttpGetAsync" }) do
         local method

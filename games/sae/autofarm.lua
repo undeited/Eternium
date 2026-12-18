@@ -13,13 +13,11 @@ local function SafeNotify(data)
     if WindUI and type(WindUI.Notify) == "function" then
         pcall(WindUI.Notify, WindUI, data)
     else
-        pcall(function()
-            game:GetService("StarterGui"):SetCore("SendNotification", {
-                Title = data.Title or "",
-                Text = data.Content or "",
-                Duration = data.Duration or 3,
-            })
-        end)
+        local env = (type(getgenv) == "function" and getgenv()) or (type(shared) == "table" and shared) or _G
+        if type(env.__ETERNIUM_SHOW_ERROR) == "function" then
+            pcall(env.__ETERNIUM_SHOW_ERROR, tostring(data.Title or "Eternium") .. "
+" .. tostring(data.Content or ""))
+        end
     end
 end
 

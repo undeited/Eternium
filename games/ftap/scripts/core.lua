@@ -282,9 +282,20 @@ do
                                 StarterGui = game:GetService("StarterGui")
 
                                 fn17 = function(arg, arg2, arg3)
+                                    local title = tostring(arg or "Eternium")
+                                    local message = tostring(arg2 or "Notification")
+                                    local lower = (title .. " " .. message):lower()
+                                    local isError = lower:find("error", 1, true) or lower:find("failed", 1, true) or lower:find("couldn't", 1, true) or lower:find("could not", 1, true) or lower:find("not supported", 1, true)
+                                    if isError then
+                                        local env = (type(getgenv) == "function" and getgenv()) or (type(shared) == "table" and shared) or _G
+                                        if type(env.__ETERNIUM_SHOW_ERROR) == "function" then
+                                            pcall(env.__ETERNIUM_SHOW_ERROR, title .. "\n" .. message)
+                                            return
+                                        end
+                                    end
                                     StarterGui:SetCore("SendNotification", {
-                                        Title = arg or "Eternium",
-                                        Text = arg2 or "Notification",
+                                        Title = title,
+                                        Text = message,
                                         Duration = arg3 or 5,
                                         Icon = "rbxassetid://79685990879972",
                                     })

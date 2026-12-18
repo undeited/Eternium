@@ -293,6 +293,7 @@ local function restoreProtectedAccessory(accessory, record, state)
 end
 
 local function detachCharacterAccessory(accessory, character)
+    if EterniumVisualSettings.Headless then return end
     if not accessory or not character or not accessory.Parent then return end
     if isProtectedWeaponDisplay(accessory, true) then return end
     if not (accessory:IsA("Accessory") or accessory:IsA("Accoutrement")) then return end
@@ -313,6 +314,7 @@ local function detachCharacterAccessory(accessory, character)
 end
 
 local function startAccessoryRemoval(character)
+    if EterniumVisualSettings.Headless then return end
     if not EterniumVisualSettings.RemoveAccessories or not character then return end
     local state = EterniumState.accessoryRemoval
     if state.character ~= character then
@@ -346,8 +348,22 @@ local function restoreHeadlessRecord(object, record)
     EterniumState.headlessOriginals[object] = nil
 end
 
+local function isHeadlessTarget(object)
+    if not object or not object.Parent or isProtectedWeaponDisplay(object) then return false end
+    if object:IsA("Accessory") or object:IsA("Accoutrement") or object:IsA("Tool") then return false end
+    local current = object
+    while current do
+        if current:IsA("Accessory") or current:IsA("Accoutrement") or current:IsA("Tool") then return false end
+        if current:IsA("BasePart") and current.Name == "Head" then
+            return object == current or object:IsA("Decal") or object:IsA("Texture")
+        end
+        current = current.Parent
+    end
+    return false
+end
+
 local function trackHeadlessProperty(object, property)
-    if not object or not object.Parent or isProtectedWeaponDisplay(object) then return end
+    if not isHeadlessTarget(object) then return end
     local record = EterniumState.headlessOriginals[object]
     if not record then
         record = { values = {}, connections = {} }
