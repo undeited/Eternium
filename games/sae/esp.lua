@@ -7,8 +7,7 @@ local function SafeNotify(data)
     else
         local env = (type(getgenv) == "function" and getgenv()) or (type(shared) == "table" and shared) or _G
         if type(env.__ETERNIUM_SHOW_ERROR) == "function" then
-            pcall(env.__ETERNIUM_SHOW_ERROR, tostring(data.Title or "Eternium") .. "
-" .. tostring(data.Content or ""))
+            pcall(env.__ETERNIUM_SHOW_ERROR, tostring(data.Title or "Eternium") .. "\n" .. tostring(data.Content or ""))
         end
     end
 end

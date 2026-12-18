@@ -1,7 +1,7 @@
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/loader.lua?v=1.2.3"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/loader.lua?v=1.2.4"))()
 ```
 
 ## Supported Games
@@ -12,7 +12,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/undeited/eternium/ref
 - [Muscle Legends](https://www.roblox.com/games/3623096087/Muscle-Legends)
 - [Steal An Egg](https://www.roblox.com/games/107778070777162/Steal-An-Egg)
 
-Version: 1.2.3
+Version: 1.2.4
 
 Settings includes config save/load, autoload, delete/reset, Auto-Save control, and the full 7,907-entry ISO language catalogue. UI text uses asynchronous online translation for supported language codes, saves completed translations in a local cache, and refreshes controls when translations finish. Format placeholders are protected. Languages without a provider translation model remain selectable but use English fallback. Internet access is required for first-time translations.
 

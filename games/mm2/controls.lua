@@ -258,9 +258,15 @@ VisualsTab:AddColorPicker({ Title = "China Hat Color", Description = "Color of t
 end })
 
 VisualsTab:AddSection({ Title = "Character Modifications" })
-VisualsTab:AddToggle({ Title = "Headless", Description = "Hide your head while preserving attached weapon displays", Flag = "Headless", Default = false, Callback = function(v)
+VisualsTab:AddToggle({ Title = "Headless", Description = "Hide your head without removing accessories or character parts", Flag = "Headless", Default = false, Callback = function(v)
     EterniumVisualSettings.Headless = v
+    if v then
+        stopAccessoryRemoval(true)
+    end
     local applied = applyHeadless()
+    if not v and EterniumVisualSettings.RemoveAccessories then
+        startAccessoryRemoval(LocalPlayer.Character)
+    end
     if v and not applied then
         task.spawn(function()
             local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()

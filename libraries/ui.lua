@@ -2,7 +2,7 @@ local EterniumUI = (function()
 
 local EterniumUI = {}
 EterniumUI._Internal = {}
-local EterniumVersion = "1.2.3"
+local EterniumVersion = "1.2.4"
 local EterniumEnvironment
 if type(getgenv) == "function" then
     local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)
@@ -11934,6 +11934,10 @@ function EterniumUI:Notify(options)
     local d = options.Duration
     local automaticDuration = d == nil
     local style = (options.Style or "Info"):lower()
+    if style == "error" and type(EterniumUI_Environment) == "table" and type(EterniumUI_Environment.__ETERNIUM_SHOW_ERROR) == "function" then
+        local shown = pcall(EterniumUI_Environment.__ETERNIUM_SHOW_ERROR, titleSource .. "\n" .. contentSource)
+        if shown then return true end
+    end
     local buttons = options.Buttons or {}
     local onOpen = options.OnOpen
     local onClose = options.OnClose
