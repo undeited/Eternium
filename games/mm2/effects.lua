@@ -727,16 +727,21 @@ local function applyKorblox()
             return
         end
 
+        if humanoid.RigType == Enum.HumanoidRigType.R6 then
+            EterniumVisualSettings.Korblox = false
+            EterniumState.korbloxState = newKorbloxState()
+            EterniumUI:Notify({ Title = "Korblox", Content = "R6 Korblox support has been removed. This feature is available on R15 only.", Style = "Warning", Duration = 4 })
+            return
+        end
+
         local state = newKorbloxState()
         state.character = character
         state.humanoid = humanoid
-        state.kind = humanoid.RigType == Enum.HumanoidRigType.R6 and "R6" or "R15"
+        state.kind = "R15"
         EterniumState.korbloxState = state
 
         local applyOk, success = pcall(function()
-            if humanoid.RigType == Enum.HumanoidRigType.R6 then
-                return applyKorbloxR6(character, roots, state)
-            elseif humanoid.RigType == Enum.HumanoidRigType.R15 then
+            if humanoid.RigType == Enum.HumanoidRigType.R15 then
                 return applyKorbloxR15(character, humanoid, roots, state)
             end
             return false

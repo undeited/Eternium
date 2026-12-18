@@ -2,7 +2,7 @@ local EterniumUI = (function()
 
 local EterniumUI = {}
 EterniumUI._Internal = {}
-local EterniumVersion = "1.3.2"
+local EterniumVersion = "1.3.3"
 local EterniumEnvironment
 if type(getgenv) == "function" then
     local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)
@@ -1074,10 +1074,26 @@ EterniumUI._Internal.EterniumUI_LoadIconList = function()
     EterniumUI_IconState = "loading"
     task.spawn(function()
         local success, library = pcall(function()
-            local source = game:HttpGet(EterniumUI_LucideSource)
+            local source
+            local folder = "Eternium"
+            local iconFolder = "Eternium/Assets"
+            local iconFile = iconFolder .. "/lucide.lua"
+            if type(isfolder) == "function" and type(makefolder) == "function" then
+                if not isfolder(folder) then pcall(makefolder, folder) end
+                if not isfolder(iconFolder) then pcall(makefolder, iconFolder) end
+            end
+            if type(readfile) == "function" and type(isfile) == "function" and isfile(iconFile) then
+                local ok, cached = pcall(readfile, iconFile)
+                if ok and type(cached) == "string" and #cached > 100 then source = cached end
+            end
+            if not source then
+                source = game:HttpGet(EterniumUI_LucideSource)
+                if type(source) ~= "string" or source == "" then error("Lucide source unavailable") end
+                if type(writefile) == "function" then pcall(writefile, iconFile, source) end
+            end
             if type(source) ~= "string" or source == "" then error("Lucide source unavailable") end
             if type(loadstring) ~= "function" then error("Dynamic compilation unavailable") end
-            local chunk = loadstring(source, "@Eternium/Lucide")
+            local chunk = loadstring(source, "@Eternium/Assets/lucide.lua")
             if type(chunk) ~= "function" then error("Lucide source could not be compiled") end
             local result = chunk()
             if type(result) ~= "table" or type(result.GetAsset) ~= "function" then error("Lucide library is invalid") end
