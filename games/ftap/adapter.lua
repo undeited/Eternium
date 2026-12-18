@@ -20,6 +20,43 @@ local Library = {
 local NativeWindow
 local OverlayGui
 local ActiveDraggables = {}
+local PlayerDropdowns = {}
+table.insert(Library.Signals, Players.PlayerAdded:Connect(function(player)
+    task.defer(function()
+        for index = #PlayerDropdowns, 1, -1 do
+            local dropdown = PlayerDropdowns[index]
+            if not dropdown._row or not dropdown._row.Parent then
+                table.remove(PlayerDropdowns, index)
+            elseif not (dropdown._options.ExcludeLocalPlayer and player == LocalPlayer) then
+                dropdown:AddValues({ player })
+            end
+        end
+    end)
+end))
+table.insert(Library.Signals, Players.PlayerRemoving:Connect(function(player)
+    task.defer(function()
+        for index = #PlayerDropdowns, 1, -1 do
+            local dropdown = PlayerDropdowns[index]
+            if not dropdown._row or not dropdown._row.Parent then
+                table.remove(PlayerDropdowns, index)
+            else
+                local filtered = {}
+                for _, value in ipairs(dropdown.Values or {}) do
+                    if value ~= player then filtered[#filtered + 1] = value end
+                end
+                dropdown:SetValues(filtered)
+                local selected = dropdown:GetValue()
+                if dropdown._multi and type(selected) == "table" and selected[player] then
+                    selected[player] = nil
+                    dropdown:SetValue(selected, false)
+                elseif not dropdown._multi and selected == player then
+                    dropdown:SetValue(nil, false)
+                end
+            end
+        end
+    end)
+end))
+table.insert(Library.UnloadSignals, function() table.clear(PlayerDropdowns) end)
 local function stripMarkup(value)
     return tostring(value or ""):gsub("<[^>]->", ""):gsub("&nbsp;", " ")
 end
@@ -145,6 +182,14 @@ local function makeControlProxy(raw, kind, flag, group, options)
         return self
     end
     function proxy:SetValues(values)
+        values = type(values) == "table" and values or {}
+        if self._options.SpecialType == "Player" and self._options.ExcludeLocalPlayer then
+            local filtered = {}
+            for _, value in ipairs(values) do
+                if value ~= LocalPlayer then filtered[#filtered + 1] = value end
+            end
+            values = filtered
+        end
         if type(raw.SetValues) == "function" then raw:SetValues(values) end
         self._options.Values = values
         return self
@@ -160,7 +205,9 @@ local function makeControlProxy(raw, kind, flag, group, options)
         return self:SetValues(merged)
     end
     function proxy:SetDisabledValues(values)
-        self._disabledValues = values
+        self._disabledValues = type(values) == "table" and table.clone(values) or {}
+        self._options.DisabledValues = self._disabledValues
+        if type(raw.SetDisabledValues) == "function" then raw:SetDisabledValues(self._disabledValues) end
         return self
     end
     function proxy:AddColorPicker(name, pickerOptions)
@@ -219,10 +266,44 @@ local function registerNativeControl(group, nativeMethod, kind, id, suppliedOpti
     local callback = options.Callback or options.Func
     local multi = options.Multi == true
     local proxy
+    local dropdownValues = options.Values or options.Options
+    local isPlayerDropdown = nativeMethod == "AddDropdown" and options.SpecialType == "Player"
+    if isPlayerDropdown then
+        dropdownValues = type(dropdownValues) == "table" and table.clone(dropdownValues) or {}
+        local filtered = {}
+        for _, player in ipairs(dropdownValues) do
+            if player ~= LocalPlayer or not options.ExcludeLocalPlayer then
+                if not table.find(filtered, player) then filtered[#filtered + 1] = player end
+            end
+        end
+        for _, player in ipairs(Players:GetPlayers()) do
+            if (player ~= LocalPlayer or not options.ExcludeLocalPlayer) and not table.find(filtered, player) then
+                filtered[#filtered + 1] = player
+            end
+        end
+        dropdownValues = filtered
+        options.Values = dropdownValues
+    end
     if nativeMethod == "AddDropdown" and multi then
         options.Default = toNativeMulti(options.Default)
-    elseif nativeMethod == "AddDropdown" and type(options.Default) == "number" and type(options.Values) == "table" then
-        options.Default = options.Values[options.Default]
+    elseif nativeMethod == "AddDropdown" and type(options.Default) == "number" and type(dropdownValues) == "table" and not table.find(dropdownValues, options.Default) then
+        options.Default = dropdownValues[options.Default]
+    end
+    local formatter = options.DisplayValue or options.FormatDisplayValue or options.FormatListValue
+    local displayValue = type(formatter) == "function" and function(value)
+        local ok, result = pcall(formatter, value)
+        return ok and tostring(result) or tostring(value)
+    end or nil
+    local loadOptionImage = options.LoadOptionImage
+    if not loadOptionImage and isPlayerDropdown and options.EnablePlayerImages then
+        loadOptionImage = function(player)
+            if typeof(player) ~= "Instance" or not player:IsA("Player") then return "" end
+            local ok, image = pcall(function()
+                local content = Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+                return content
+            end)
+            return ok and image or ""
+        end
     end
     local nativeOptions = {
         Title = stripMarkup(title),
@@ -232,10 +313,18 @@ local function registerNativeControl(group, nativeMethod, kind, id, suppliedOpti
         Min = options.Min,
         Max = options.Max,
         Step = options.Step or options.Increment or (type(options.Rounding) == "number" and 10 ^ -options.Rounding) or 1,
-        Values = options.Values or options.Options,
+        Values = dropdownValues,
         Multi = multi,
         Searchable = options.Searchable,
         Placeholder = options.Placeholder,
+        AllowNull = options.AllowNull == true,
+        DisplayValue = displayValue,
+        OptionImage = options.OptionImage,
+        LoadOptionImage = loadOptionImage,
+        OptionImageSize = options.OptionImageSize,
+        OptionHeight = options.OptionHeight,
+        Virtualized = options.Virtualized == true,
+        DisabledValues = options.DisabledValues,
         ClearTextOnFocus = options.ClearTextOnFocus,
         ButtonText = options.ButtonText or "Run",
         Disabled = options.Disabled == true,
@@ -273,6 +362,9 @@ local function registerNativeControl(group, nativeMethod, kind, id, suppliedOpti
     end
     local kindName = kind
     proxy = makeControlProxy(raw, kindName, flag, group, options)
+    if isPlayerDropdown then
+        table.insert(PlayerDropdowns, proxy)
+    end
     if nativeMethod == "AddButton" then Library.Buttons[#Library.Buttons + 1] = proxy end
     group._lastCreated = proxy
     return proxy

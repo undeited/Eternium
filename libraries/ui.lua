@@ -2,7 +2,7 @@ local EterniumUI = (function()
 
 local EterniumUI = {}
 EterniumUI._Internal = {}
-local EterniumVersion = "1.3.0"
+local EterniumVersion = "1.3.1"
 local EterniumEnvironment
 if type(getgenv) == "function" then
     local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)
@@ -1706,6 +1706,7 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
     local virtualHolder
     local virtualFilteredValues = {}
     local virtualRefreshRows
+    local isSelected
     local function filterOptions()
         local q = searchBox and EterniumUI._Internal.EterniumUI_SearchText(searchBox.Text) or ""
         if entry.virtualized then
@@ -1733,6 +1734,11 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
                 visible = data.folded:find(q, 1, true) ~= nil
             end
             if data.btn.Visible ~= visible then data.btn.Visible = visible end
+            local disabled = entry.isDisabled and entry.isDisabled(data.value) or false
+            data.btn.Active = not disabled
+            local color = disabled and EterniumUI_Theme.TextDim or data.btn.TextColor3
+            data.btn.TextColor3 = color
+            data.label.TextColor3 = color
         end
         EterniumUI_DropdownList.CanvasPosition = Vector2.new(0, 0)
     end
@@ -1745,6 +1751,12 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
             local display = entry.getDisplay(data.value)
             data.btn.Text = display
             data.label.Text = display
+            local disabled = entry.isDisabled and entry.isDisabled(data.value) or false
+            data.btn.Active = not disabled
+            local selected = isSelected(data.value)
+            local color = disabled and EterniumUI_Theme.TextDim or (selected and EterniumUI_Theme.Accent or EterniumUI_Theme.Text)
+            data.btn.TextColor3 = color
+            data.label.TextColor3 = color
             if data.image and entry.getImage then
                 local ok, image = pcall(entry.getImage, data.value)
                 if ok and type(image) == "string" and image ~= "" then data.image.Image = image end
@@ -1781,7 +1793,7 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
         sp.Parent = search
         search:GetPropertyChangedSignal("Text"):Connect(filterOptions)
     end
-    local function isSelected(v)
+    isSelected = function(v)
         local selected = entry.getValue()
         if type(selected) == "table" then
             for _, sv in ipairs(selected) do if sv == v then return true end end
@@ -1797,7 +1809,9 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
         end
         for _, data in ipairs(optionButtons) do
             local selected = data.value ~= nil and isSelected(data.value)
-            data.btn.TextColor3 = selected and EterniumUI_Theme.Accent or EterniumUI_Theme.Text
+            local disabled = data.value ~= nil and entry.isDisabled and entry.isDisabled(data.value)
+            data.btn.Active = not disabled
+            data.btn.TextColor3 = disabled and EterniumUI_Theme.TextDim or (selected and EterniumUI_Theme.Accent or EterniumUI_Theme.Text)
             data.label.TextColor3 = data.btn.TextColor3
             data.btn.BackgroundColor3 = EterniumUI_Theme.CardHover
             data.indicator.BackgroundColor3 = EterniumUI_Theme.Accent
@@ -1853,7 +1867,7 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
             local data = { btn = op, label = optionLabel, value = nil, name = "", indicator = selectedDot }
             table.insert(optionButtons, data)
             op.MouseEnter:Connect(function()
-                if data.value == nil then return end
+                if data.value == nil or (entry.isDisabled and entry.isDisabled(data.value)) then return end
                 EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { BackgroundTransparency = 0, BackgroundColor3 = EterniumUI_Theme.CardHover }):Play()
                 if not isSelected(data.value) then
                     EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
@@ -1861,13 +1875,14 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
                 end
             end)
             op.MouseLeave:Connect(function()
-                local color = data.value ~= nil and isSelected(data.value) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text
+                local disabled = data.value ~= nil and entry.isDisabled and entry.isDisabled(data.value)
+                local color = disabled and EterniumUI_Theme.TextDim or (data.value ~= nil and isSelected(data.value) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text)
                 EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = color, BackgroundTransparency = 1 }):Play()
                 EterniumUI._Internal.EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = color }):Play()
             end)
             op.Activated:Connect(function()
                 local value = data.value
-                if value == nil then return end
+                if value == nil or (entry.isDisabled and entry.isDisabled(value)) then return end
                 entry.pick(value)
                 if not entry.multi then
                     EterniumUI._Internal.EterniumUI_CloseDropdown()
@@ -1893,7 +1908,9 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
                     data.btn.Position = UDim2.fromOffset(0, (index - 1) * optionHeight)
                     data.btn.Visible = true
                     data.btn.Text = display
-                    data.btn.TextColor3 = selected and EterniumUI_Theme.Accent or EterniumUI_Theme.Text
+                    local disabled = entry.isDisabled and entry.isDisabled(value) or false
+                    data.btn.Active = not disabled
+                    data.btn.TextColor3 = disabled and EterniumUI_Theme.TextDim or (selected and EterniumUI_Theme.Accent or EterniumUI_Theme.Text)
                     data.btn.BackgroundColor3 = EterniumUI_Theme.CardHover
                     data.btn.BackgroundTransparency = 1
                     data.label.Text = display
@@ -1919,7 +1936,9 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
         op.TextTransparency = 1
         op.Font = EterniumUI_Brand.FontBody
         op.TextSize = px(13)
-        op.TextColor3 = isSelected(v) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text
+        local disabled = isDisabledValue(v)
+        op.Active = not disabled
+        op.TextColor3 = disabled and EterniumUI_Theme.TextDim or (isSelected(v) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text)
         op.TextXAlignment = Enum.TextXAlignment.Left
         op.TextTruncate = Enum.TextTruncate.AtEnd
         op.AutoButtonColor = false
@@ -1986,6 +2005,7 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
         EterniumUI._Internal.EterniumUI_AddRadius(selectedDot, px(3))
         table.insert(optionButtons, { btn = op, label = optionLabel, image = optionImage, name = tostring(v), value = v, indicator = selectedDot })
         op.MouseEnter:Connect(function()
+            if isDisabledValue(v) then return end
             EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { BackgroundTransparency = 0, BackgroundColor3 = EterniumUI_Theme.CardHover }):Play()
             if not isSelected(v) then
                 EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
@@ -1993,11 +2013,12 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
             end
         end)
         op.MouseLeave:Connect(function()
-            local color = isSelected(v) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text
+            local color = isDisabledValue(v) and EterniumUI_Theme.TextDim or (isSelected(v) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text)
             EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = color, BackgroundTransparency = 1 }):Play()
             EterniumUI._Internal.EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = color }):Play()
         end)
         op.Activated:Connect(function()
+            if isDisabledValue(v) then return end
             entry.pick(v)
             if not entry.multi then
                 EterniumUI._Internal.EterniumUI_CloseDropdown()
@@ -7712,6 +7733,11 @@ function EterniumUI:CreateWindow(options)
                 local values = o.Values or o.Options or {}
                 local cb = o.Callback or function() end
                 local multi = o.Multi == true
+                local allowNull = o.AllowNull == true
+                local disabledValues = type(o.DisabledValues) == "table" and o.DisabledValues or {}
+                local function isDisabledValue(value)
+                    return disabledValues[value] == true or table.find(disabledValues, value) ~= nil
+                end
                 local function displayValue(value)
                     return tostring(value)
                 end
@@ -7790,6 +7816,8 @@ function EterniumUI:CreateWindow(options)
                     searchable = o.Searchable and true or false,
                     virtualized = o.Virtualized == true,
                     multi = multi,
+                    allowNull = allowNull,
+                    isDisabled = isDisabledValue,
                     optionHeight = tonumber(o.OptionHeight),
                     optionImageSize = tonumber(o.OptionImageSize),
                     getImage = type(o.OptionImage) == "function" and o.OptionImage or nil,
@@ -7798,6 +7826,7 @@ function EterniumUI:CreateWindow(options)
                     getValue = function() return obj.Value end,
                     getDisplay = type(o.DisplayValue) == "function" and o.DisplayValue or displayValue,
                     pick = function(v)
+                        if isDisabledValue(v) then return end
                         if multi then
                             local found = false
                             for i, item in ipairs(obj.Value) do
@@ -7811,10 +7840,19 @@ function EterniumUI:CreateWindow(options)
                                 EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
                             end
                         else
-                            obj:Set(v, false)
+                            if allowNull and obj.Value == v then
+                                obj:Set(nil, false)
+                            else
+                                obj:Set(v, false)
+                            end
                         end
                     end,
                 }
+                function obj:SetDisabledValues(newValues)
+                    disabledValues = type(newValues) == "table" and newValues or {}
+                    if EterniumUI_DropdownCurrent == entry and entry.refreshOptions then entry.refreshOptions() end
+                    return true
+                end
                 function obj:Set(v, silent)
                     if multi then
                         obj.Value = type(v) == "table" and EterniumUI._Internal.EterniumUI_Copy(v) or {}
@@ -7834,6 +7872,7 @@ function EterniumUI:CreateWindow(options)
                 function obj:SetValues(newValues)
                     values = type(newValues) == "table" and newValues or {}
                     if EterniumUI_DropdownCurrent == entry then EterniumUI._Internal.EterniumUI_CloseDropdown() end
+                    return true
                 end
                 obj.getValues = function() return values end
                 trigger.Activated:Connect(function() EterniumUI._Internal.EterniumUI_OpenDropdown(entry) end)

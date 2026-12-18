@@ -1,4 +1,4 @@
-local ModuleVersion = "1.3.0"
+local ModuleVersion = "1.3.1"
 local ModuleBaseUrl = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/"
 local UIModulePath = "libraries/ui.lua"
 local ModulePaths = {
