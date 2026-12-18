@@ -438,6 +438,9 @@ local function miscCleanup()
     hubClosing = true
     autoFlingMurdererEnabled = false
     autoFlingSheriffEnabled = false
+    loopFlingPlayerEnabled = false
+    loopFlingPlayerSession = loopFlingPlayerSession + 1
+    if loopFlingPlayerToggle then loopFlingPlayerToggle:Set(false, true) end
     if autoFlingConnection then autoFlingConnection:Disconnect(); autoFlingConnection = nil end
     if playerListAddedConnection then playerListAddedConnection:Disconnect(); playerListAddedConnection = nil end
     if playerListRemovingConnection then playerListRemovingConnection:Disconnect(); playerListRemovingConnection = nil end

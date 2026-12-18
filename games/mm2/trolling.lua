@@ -130,7 +130,7 @@ local function trollCleanupFling()
     if camera and humanoid then pcall(function() camera.CameraSubject = humanoid end) end
 end
 
-local function trollFlingPlayer(target)
+local function trollFlingPlayer(target, shouldCancel)
     if hubClosing or trollActiveFling or not target or target == LocalPlayer then return false end
     if not trollIsRoundActive() or trollIsPlayerInLobby(target) or trollIsSeated(target) then return false end
 
@@ -196,7 +196,7 @@ local function trollFlingPlayer(target)
         humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
 
         local function moveAround(part, offset, angle)
-            if hubClosing or trollActiveFling ~= state or not part.Parent or not character.Parent then return end
+            if hubClosing or trollActiveFling ~= state or (shouldCancel and shouldCancel()) or not part.Parent or not character.Parent then return end
             local targetCFrame = CFrame.new(part.Position) * offset * angle
             flingPart.CFrame = targetCFrame
             character:PivotTo(targetCFrame)
@@ -213,7 +213,7 @@ local function trollFlingPlayer(target)
 
         local startTime = tick()
         local angle = 0
-        while not hubClosing and trollActiveFling == state and tick() - startTime < 2
+        while not hubClosing and trollActiveFling == state and not (shouldCancel and shouldCancel()) and tick() - startTime < 2
             and target and target.Parent == Players and targetHumanoid.Parent
             and targetHumanoid.Health > 0 and basePart:IsDescendantOf(targetCharacter) do
             local _, baseSpeed = trollGetPartVelocity(basePart)
@@ -414,6 +414,72 @@ TrollTab:AddButton({
             return
         end
         task.spawn(trollFlingPlayer, target)
+    end,
+})
+
+local loopFlingPlayerEnabled = false
+local loopFlingPlayerSession = 0
+local loopFlingPlayerToggle
+
+loopFlingPlayerToggle = TrollTab:AddToggle({
+    Title = "Loop Fling Player",
+    Description = "Repeatedly fling the selected player during an active round",
+    Flag = "LoopFlingPlayer",
+    Default = false,
+    Callback = function(enabled)
+        loopFlingPlayerEnabled = enabled == true
+        loopFlingPlayerSession = loopFlingPlayerSession + 1
+        local session = loopFlingPlayerSession
+        if not loopFlingPlayerEnabled then return end
+
+        local username = selectedPlayerUsername or selectedPlayerDropdown.Value
+        local target = username and Players:FindFirstChild(username)
+        if not target or target == LocalPlayer then
+            loopFlingPlayerEnabled = false
+            loopFlingPlayerToggle:Set(false, true)
+            EterniumUI:Notify({ Title = "Troll", Content = "Select a player before enabling Loop Fling Player.", Style = "Warning", Duration = 3 })
+            return
+        end
+        if not trollIsRoundActive() then
+            loopFlingPlayerEnabled = false
+            loopFlingPlayerToggle:Set(false, true)
+            EterniumUI:Notify({ Title = "Troll", Content = "Loop Fling Player only works during an active round.", Style = "Warning", Duration = 3 })
+            return
+        end
+
+        task.spawn(function()
+            while loopFlingPlayerEnabled and loopFlingPlayerSession == session and not hubClosing do
+                if selectedPlayerUsername ~= username then break end
+                target = Players:FindFirstChild(username)
+                if not target or target == LocalPlayer or target.Parent ~= Players then break end
+                if not trollIsRoundActive() or trollIsPlayerInLobby(target) or trollIsSeated(target) then break end
+
+                local targetCharacter = trollGetCharacter(target)
+                local targetHumanoid = trollGetHumanoid(targetCharacter)
+                local localHumanoid = getLocalHumanoid()
+                if not targetHumanoid or targetHumanoid.Health <= 0 or not localHumanoid or localHumanoid.Health <= 0 then break end
+
+                trollFlingPlayer(target, function()
+                    return not loopFlingPlayerEnabled
+                        or loopFlingPlayerSession ~= session
+                        or hubClosing
+                        or selectedPlayerUsername ~= username
+                        or not trollIsRoundActive()
+                        or target.Parent ~= Players
+                        or LocalPlayer.Character ~= localHumanoid.Parent
+                        or localHumanoid.Health <= 0
+                end)
+                task.wait(0.2)
+            end
+
+            if loopFlingPlayerSession == session then
+                loopFlingPlayerEnabled = false
+                loopFlingPlayerToggle:Set(false, true)
+                if not hubClosing then
+                    EterniumUI:Notify({ Title = "Troll", Content = "Loop Fling Player stopped.", Style = "Info", Duration = 2 })
+                end
+            end
+        end)
     end,
 })
 
