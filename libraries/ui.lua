@@ -1,6 +1,7 @@
 local EterniumUI = (function()
 
 local EterniumUI = {}
+EterniumUI._Internal = {}
 local EterniumVersion = "1.2.1"
 local EterniumEnvironment
 if type(getgenv) == "function" then
@@ -29,7 +30,7 @@ local CoreGui = game:GetService("CoreGui")
 local GuiService = game:GetService("GuiService")
 local TextService = game:GetService("TextService")
 
-local function EterniumUI_C(r, g, b) return Color3.fromRGB(r, g, b) end
+EterniumUI._Internal.EterniumUI_C = function(r, g, b) return Color3.fromRGB(r, g, b) end
 
 local EterniumUI_Brand = {
     Font = Enum.Font.GothamBold,
@@ -8380,7 +8381,7 @@ for _, code in ipairs({
     EterniumUI_TranslationTargets[code] = code
 end
 
-local function EterniumUI_LoadTranslationCache()
+EterniumUI._Internal.EterniumUI_LoadTranslationCache = function()
     if type(readfile) ~= "function" or type(isfile) ~= "function" then return end
     local ok, result = pcall(function()
         if not isfile(EterniumUI_TranslationCachePath) then return nil end
@@ -8389,7 +8390,7 @@ local function EterniumUI_LoadTranslationCache()
     if ok and type(result) == "table" then EterniumUI_TranslationCache = result end
 end
 
-local function EterniumUI_SaveTranslationCache()
+EterniumUI._Internal.EterniumUI_SaveTranslationCache = function()
     if EterniumUI_TranslationCacheSaving or type(writefile) ~= "function" then return end
     EterniumUI_TranslationCacheSaving = true
     task.spawn(function()
@@ -8402,7 +8403,7 @@ local function EterniumUI_SaveTranslationCache()
     end)
 end
 
-local function EterniumUI_GetHttpRequest()
+EterniumUI._Internal.EterniumUI_GetHttpRequest = function()
     if type(request) == "function" then return request end
     if type(http_request) == "function" then return http_request end
     if type(http) == "table" and type(http.request) == "function" then return http.request end
@@ -8410,7 +8411,7 @@ local function EterniumUI_GetHttpRequest()
     return nil
 end
 
-local function EterniumUI_ProtectFormatTokens(text)
+EterniumUI._Internal.EterniumUI_ProtectFormatTokens = function(text)
     local tokens = {}
     local protected = text:gsub("%%[%d%$%.%-%+ #0-9]*[cdeEfgGiouxXqs]", function(token)
         local marker = "ETERNFMT" .. tostring(#tokens + 1) .. "X"
@@ -8420,12 +8421,12 @@ local function EterniumUI_ProtectFormatTokens(text)
     return protected, tokens
 end
 
-local function EterniumUI_RestoreFormatTokens(text, tokens)
+EterniumUI._Internal.EterniumUI_RestoreFormatTokens = function(text, tokens)
     for marker, token in pairs(tokens) do text = text:gsub(marker, function() return token end) end
     return text
 end
 
-local function EterniumUI_ReadGoogleTranslation(body)
+EterniumUI._Internal.EterniumUI_ReadGoogleTranslation = function(body)
     local ok, decoded = pcall(function() return HttpService:JSONDecode(body) end)
     if not ok or type(decoded) ~= "table" or type(decoded[1]) ~= "table" then return nil end
     local parts = {}
@@ -8436,8 +8437,8 @@ local function EterniumUI_ReadGoogleTranslation(body)
     return result ~= "" and result or nil
 end
 
-local function EterniumUI_RequestTranslation(text, target)
-    local requestFunction = EterniumUI_GetHttpRequest()
+EterniumUI._Internal.EterniumUI_RequestTranslation = function(text, target)
+    local requestFunction = EterniumUI._Internal.EterniumUI_GetHttpRequest()
     if requestFunction then
         local endpoints = {
             "https://translate.argosopentech.com/translate",
@@ -8466,11 +8467,11 @@ local function EterniumUI_RequestTranslation(text, target)
     local encoded = HttpService:UrlEncode(text)
     local url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=" .. target .. "&dt=t&q=" .. encoded
     local ok, response = pcall(function() return game:HttpGet(url) end)
-    if ok and type(response) == "string" then return EterniumUI_ReadGoogleTranslation(response) end
+    if ok and type(response) == "string" then return EterniumUI._Internal.EterniumUI_ReadGoogleTranslation(response) end
     return nil
 end
 
-local function EterniumUI_StartTranslationWorkers()
+EterniumUI._Internal.EterniumUI_StartTranslationWorkers = function()
     while EterniumUI_TranslationWorkers < 3 and #EterniumUI_TranslationQueue > 0 do
         EterniumUI_TranslationWorkers += 1
         task.spawn(function()
@@ -8478,14 +8479,14 @@ local function EterniumUI_StartTranslationWorkers()
                 local item = table.remove(EterniumUI_TranslationQueue, 1)
                 local langCache = EterniumUI_TranslationCache[item.language]
                 if not langCache or langCache[item.source] == nil then
-                    local protected, tokens = EterniumUI_ProtectFormatTokens(item.source)
-                    local translated = EterniumUI_RequestTranslation(protected, item.target)
+                    local protected, tokens = EterniumUI._Internal.EterniumUI_ProtectFormatTokens(item.source)
+                    local translated = EterniumUI._Internal.EterniumUI_RequestTranslation(protected, item.target)
                     if type(translated) == "string" and translated ~= "" then
-                        translated = EterniumUI_RestoreFormatTokens(translated, tokens)
+                        translated = EterniumUI._Internal.EterniumUI_RestoreFormatTokens(translated, tokens)
                         EterniumUI_TranslationCache[item.language] = EterniumUI_TranslationCache[item.language] or {}
                         EterniumUI_TranslationCache[item.language][item.source] = translated
                         EterniumUI_TranslationCacheDirty += 1
-                        if EterniumUI_TranslationCacheDirty >= 12 then EterniumUI_SaveTranslationCache() end
+                        if EterniumUI_TranslationCacheDirty >= 12 then EterniumUI._Internal.EterniumUI_SaveTranslationCache() end
                         if EterniumUI_CurrentLanguage == item.language and type(EterniumUI_RefreshLocale) == "function" and not EterniumUI_TranslationRefreshScheduled then
                             EterniumUI_TranslationRefreshScheduled = true
                             task.delay(0.15, function()
@@ -8504,15 +8505,15 @@ local function EterniumUI_StartTranslationWorkers()
             end
             EterniumUI_TranslationWorkers -= 1
             if #EterniumUI_TranslationQueue > 0 then
-                EterniumUI_StartTranslationWorkers()
+                EterniumUI._Internal.EterniumUI_StartTranslationWorkers()
             elseif EterniumUI_TranslationCacheDirty > 0 then
-                EterniumUI_SaveTranslationCache()
+                EterniumUI._Internal.EterniumUI_SaveTranslationCache()
             end
         end)
     end
 end
 
-local function EterniumUI_QueueTranslation(text, language)
+EterniumUI._Internal.EterniumUI_QueueTranslation = function(text, language)
     local target = EterniumUI_TranslationTargets[language]
     if not target or target == "en" or type(text) ~= "string" or text == "" or #text > 1500 then return end
     local cache = EterniumUI_TranslationCache[language]
@@ -8522,18 +8523,18 @@ local function EterniumUI_QueueTranslation(text, language)
     if (EterniumUI_TranslationFailures[key] or 0) > os.clock() then return end
     EterniumUI_TranslationPending[key] = true
     table.insert(EterniumUI_TranslationQueue, { language = language, target = target, source = text })
-    EterniumUI_StartTranslationWorkers()
+    EterniumUI._Internal.EterniumUI_StartTranslationWorkers()
 end
 
-EterniumUI_LoadTranslationCache()
+EterniumUI._Internal.EterniumUI_LoadTranslationCache()
 
-local function EterniumUI_ResolveLanguage(language)
+EterniumUI._Internal.EterniumUI_ResolveLanguage = function(language)
     if type(language) ~= "string" then return nil end
     local code = language:lower():gsub("_", "-"):gsub("^%s+", ""):gsub("%s+$", "")
     return EterniumUI_LanguageCodesByName[code] or EterniumUI_LanguageCodeAliases[code] or ({ en = "en", ["en-us"] = "en", ["en-gb"] = "en", pt = "pt-BR", ["pt-br"] = "pt-BR", es = "es", ["es-es"] = "es", ["es-mx"] = "es" })[code] or (EterniumUI_Languages[code] and code)
 end
 
-local function EterniumUI_TranslateText(value)
+EterniumUI._Internal.EterniumUI_TranslateText = function(value)
     if type(value) ~= "string" then return tostring(value or "") end
     local key = value:match("^loc:(.+)$")
     local lookup = key or value
@@ -8547,7 +8548,7 @@ local function EterniumUI_TranslateText(value)
             local cache = EterniumUI_TranslationCache[EterniumUI_CurrentLanguage]
             local cached = cache and cache[english]
             if type(cached) == "string" then return cached end
-            EterniumUI_QueueTranslation(english, EterniumUI_CurrentLanguage)
+            EterniumUI._Internal.EterniumUI_QueueTranslation(english, EterniumUI_CurrentLanguage)
             return english
         end
         return "[" .. key .. "]"
@@ -8555,19 +8556,19 @@ local function EterniumUI_TranslateText(value)
     local cache = EterniumUI_TranslationCache[EterniumUI_CurrentLanguage]
     local cached = cache and cache[lookup]
     if type(cached) == "string" then return cached end
-    EterniumUI_QueueTranslation(lookup, EterniumUI_CurrentLanguage)
+    EterniumUI._Internal.EterniumUI_QueueTranslation(lookup, EterniumUI_CurrentLanguage)
     return value
 end
 
-local function EterniumUI_TranslateError(value)
+EterniumUI._Internal.EterniumUI_TranslateError = function(value)
     local message = tostring(value or "")
     local legacyPath = message:match("Legacy file must be removed manually: (.+)$")
     if legacyPath then return string.format(EterniumUI_Locale.LegacyConfigManual, legacyPath) end
-    if message:match("Config not found$") then return EterniumUI_TranslateText("Config not found") end
-    return EterniumUI_TranslateText(message)
+    if message:match("Config not found$") then return EterniumUI._Internal.EterniumUI_TranslateText("Config not found") end
+    return EterniumUI._Internal.EterniumUI_TranslateText(message)
 end
 
-local function EterniumUI_SearchOriginal(value)
+EterniumUI._Internal.EterniumUI_SearchOriginal = function(value)
     local source = tostring(value or "")
     local key = source:match("^loc:(.+)$")
     if key then
@@ -8577,20 +8578,20 @@ local function EterniumUI_SearchOriginal(value)
     return source
 end
 
-local function EterniumUI_ApplyTextBinding(binding)
+EterniumUI._Internal.EterniumUI_ApplyTextBinding = function(binding)
     local target = binding.target
     if not target or not target.Parent then return end
     if binding.apply then
         binding.apply()
         return
     end
-    local text = EterniumUI_TranslateText(binding.source)
+    local text = EterniumUI._Internal.EterniumUI_TranslateText(binding.source)
     if binding.transform then text = binding.transform(text) end
     target[binding.property] = text
     if binding.onChange then binding.onChange(text) end
 end
 
-local function EterniumUI_TrackTextBinding(binding, owner)
+EterniumUI._Internal.EterniumUI_TrackTextBinding = function(binding, owner)
     owner = owner or binding.target
     binding.owner = owner
     EterniumUI_TextBindings[binding] = true
@@ -8602,21 +8603,21 @@ local function EterniumUI_TrackTextBinding(binding, owner)
         if ok then EterniumUI_TextOwnerConnections[owner] = connection end
     end
     EterniumUI_TextBindingsByOwner[owner][binding] = true
-    EterniumUI_ApplyTextBinding(binding)
+    EterniumUI._Internal.EterniumUI_ApplyTextBinding(binding)
     return binding
 end
 
-local function EterniumUI_BindText(target, property, source, owner, onChange, transform)
-    return EterniumUI_TrackTextBinding({ target = target, property = property, source = source, onChange = onChange, transform = transform }, owner)
+EterniumUI._Internal.EterniumUI_BindText = function(target, property, source, owner, onChange, transform)
+    return EterniumUI._Internal.EterniumUI_TrackTextBinding({ target = target, property = property, source = source, onChange = onChange, transform = transform }, owner)
 end
 
-local function EterniumUI_BindLocaleRefresh(owner, callback)
-    return EterniumUI_TrackTextBinding({ target = owner, apply = callback }, owner)
+EterniumUI._Internal.EterniumUI_BindLocaleRefresh = function(owner, callback)
+    return EterniumUI._Internal.EterniumUI_TrackTextBinding({ target = owner, apply = callback }, owner)
 end
 
-local function EterniumUI_SetTextSource(binding, source)
+EterniumUI._Internal.EterniumUI_SetTextSource = function(binding, source)
     binding.source = source
-    EterniumUI_ApplyTextBinding(binding)
+    EterniumUI._Internal.EterniumUI_ApplyTextBinding(binding)
 end
 
 EterniumUI_ClearTextBindings = function(owner)
@@ -8632,7 +8633,7 @@ EterniumUI_ClearTextBindings = function(owner)
     end
 end
 
-local function EterniumUI_OnLocaleChange(fn)
+EterniumUI._Internal.EterniumUI_OnLocaleChange = function(fn)
     table.insert(EterniumUI_LocaleListeners, fn)
     return fn
 end
@@ -8640,9 +8641,9 @@ end
 EterniumUI_RefreshLocale = function()
     for key, source in pairs(EterniumUI_DefaultLocale) do
         local preset = EterniumUI_Languages[EterniumUI_CurrentLanguage]
-        EterniumUI_Locale[key] = EterniumUI_LocaleOverrides[key] or (preset and preset[key]) or EterniumUI_TranslateText(source)
+        EterniumUI_Locale[key] = EterniumUI_LocaleOverrides[key] or (preset and preset[key]) or EterniumUI._Internal.EterniumUI_TranslateText(source)
     end
-    for binding in pairs(EterniumUI_TextBindings) do pcall(EterniumUI_ApplyTextBinding, binding) end
+    for binding in pairs(EterniumUI_TextBindings) do pcall(EterniumUI._Internal.EterniumUI_ApplyTextBinding, binding) end
     for _, fn in ipairs(EterniumUI_LocaleListeners) do pcall(fn) end
 end
 
@@ -8664,7 +8665,7 @@ end
 
 function EterniumUI:SetLanguage(language)
     if EterniumUI_Destroyed then return false, "Library was destroyed" end
-    local resolved = EterniumUI_ResolveLanguage(language)
+    local resolved = EterniumUI._Internal.EterniumUI_ResolveLanguage(language)
     if not resolved then return false, "Unknown language: " .. tostring(language) end
     EterniumUI_CurrentLanguage = resolved
     EterniumUI_RefreshLocale()
@@ -8683,7 +8684,7 @@ function EterniumUI:ListLanguages()
 end
 
 function EterniumUI:Translate(text)
-    return EterniumUI_TranslateText(text)
+    return EterniumUI._Internal.EterniumUI_TranslateText(text)
 end
 
 function EterniumUI:OnLanguageChanged(callback)
@@ -8717,7 +8718,7 @@ function EterniumUI:RegisterTranslations(language, translations)
     end
     local pending = {}
     for name, values in pairs(incoming) do
-        local resolved = EterniumUI_ResolveLanguage(name)
+        local resolved = EterniumUI._Internal.EterniumUI_ResolveLanguage(name)
         if not resolved or type(values) ~= "table" then return false, "Invalid translation language: " .. tostring(name) end
         pending[resolved] = pending[resolved] or {}
         for key, value in pairs(values) do
@@ -8734,119 +8735,119 @@ end
 
 local EterniumUI_Themes = {
     Default = {
-        Background = EterniumUI_C(16, 17, 20),
-        Card = EterniumUI_C(26, 27, 31),
-        CardHover = EterniumUI_C(40, 41, 46),
-        Border = EterniumUI_C(70, 72, 79),
-        BorderHover = EterniumUI_C(89, 91, 99),
-        TabActive = EterniumUI_C(52, 53, 58),
-        Text = EterniumUI_C(242, 243, 245),
-        TextDim = EterniumUI_C(168, 170, 178),
-        Accent = EterniumUI_C(232, 234, 238),
-        AccentDim = EterniumUI_C(177, 180, 188),
-        Success = EterniumUI_C(115, 200, 150),
-        Warning = EterniumUI_C(240, 180, 90),
-        Error = EterniumUI_C(230, 95, 95),
-        Info = EterniumUI_C(186, 200, 224),
+        Background = EterniumUI._Internal.EterniumUI_C(16, 17, 20),
+        Card = EterniumUI._Internal.EterniumUI_C(26, 27, 31),
+        CardHover = EterniumUI._Internal.EterniumUI_C(40, 41, 46),
+        Border = EterniumUI._Internal.EterniumUI_C(70, 72, 79),
+        BorderHover = EterniumUI._Internal.EterniumUI_C(89, 91, 99),
+        TabActive = EterniumUI._Internal.EterniumUI_C(52, 53, 58),
+        Text = EterniumUI._Internal.EterniumUI_C(242, 243, 245),
+        TextDim = EterniumUI._Internal.EterniumUI_C(168, 170, 178),
+        Accent = EterniumUI._Internal.EterniumUI_C(232, 234, 238),
+        AccentDim = EterniumUI._Internal.EterniumUI_C(177, 180, 188),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150),
+        Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90),
+        Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95),
+        Info = EterniumUI._Internal.EterniumUI_C(186, 200, 224),
         Radius = 10,
         RadiusWindow = 16,
     },
     Purple = {
-        Background = EterniumUI_C(10, 11, 16),
-        Card = EterniumUI_C(20, 21, 29),
-        CardHover = EterniumUI_C(29, 30, 40),
-        Border = EterniumUI_C(53, 53, 67),
-        BorderHover = EterniumUI_C(77, 76, 96),
-        TabActive = EterniumUI_C(30, 28, 43),
-        Text = EterniumUI_C(243, 243, 248),
-        TextDim = EterniumUI_C(166, 165, 181),
-        Accent = EterniumUI_C(132, 115, 250),
-        AccentDim = EterniumUI_C(105, 88, 208),
-        Success = EterniumUI_C(115, 200, 150),
-        Warning = EterniumUI_C(240, 180, 90),
-        Error = EterniumUI_C(230, 95, 95),
-        Info = EterniumUI_C(132, 115, 250),
+        Background = EterniumUI._Internal.EterniumUI_C(10, 11, 16),
+        Card = EterniumUI._Internal.EterniumUI_C(20, 21, 29),
+        CardHover = EterniumUI._Internal.EterniumUI_C(29, 30, 40),
+        Border = EterniumUI._Internal.EterniumUI_C(53, 53, 67),
+        BorderHover = EterniumUI._Internal.EterniumUI_C(77, 76, 96),
+        TabActive = EterniumUI._Internal.EterniumUI_C(30, 28, 43),
+        Text = EterniumUI._Internal.EterniumUI_C(243, 243, 248),
+        TextDim = EterniumUI._Internal.EterniumUI_C(166, 165, 181),
+        Accent = EterniumUI._Internal.EterniumUI_C(132, 115, 250),
+        AccentDim = EterniumUI._Internal.EterniumUI_C(105, 88, 208),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150),
+        Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90),
+        Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95),
+        Info = EterniumUI._Internal.EterniumUI_C(132, 115, 250),
         Radius = 8,
         RadiusWindow = 14,
     },
     Pitch = {
-        Background = EterniumUI_C(5, 5, 6), Card = EterniumUI_C(12, 12, 14), CardHover = EterniumUI_C(20, 20, 23),
-        Border = EterniumUI_C(28, 28, 32), BorderHover = EterniumUI_C(48, 48, 54), TabActive = EterniumUI_C(30, 12, 16),
-        Text = EterniumUI_C(235, 235, 238), TextDim = EterniumUI_C(145, 145, 152),
-        Accent = EterniumUI_C(244, 63, 94), AccentDim = EterniumUI_C(190, 40, 70),
-        Success = EterniumUI_C(115, 200, 150), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(244, 63, 94),
+        Background = EterniumUI._Internal.EterniumUI_C(5, 5, 6), Card = EterniumUI._Internal.EterniumUI_C(12, 12, 14), CardHover = EterniumUI._Internal.EterniumUI_C(20, 20, 23),
+        Border = EterniumUI._Internal.EterniumUI_C(28, 28, 32), BorderHover = EterniumUI._Internal.EterniumUI_C(48, 48, 54), TabActive = EterniumUI._Internal.EterniumUI_C(30, 12, 16),
+        Text = EterniumUI._Internal.EterniumUI_C(235, 235, 238), TextDim = EterniumUI._Internal.EterniumUI_C(145, 145, 152),
+        Accent = EterniumUI._Internal.EterniumUI_C(244, 63, 94), AccentDim = EterniumUI._Internal.EterniumUI_C(190, 40, 70),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(244, 63, 94),
         Radius = 6, RadiusWindow = 10,
     },
     Light = {
-        Background = EterniumUI_C(246, 247, 249), Card = EterniumUI_C(255, 255, 255), CardHover = EterniumUI_C(240, 242, 245),
-        Border = EterniumUI_C(220, 224, 230), BorderHover = EterniumUI_C(190, 196, 205), TabActive = EterniumUI_C(224, 234, 252),
-        Text = EterniumUI_C(25, 28, 35), TextDim = EterniumUI_C(100, 107, 117),
-        Accent = EterniumUI_C(37, 99, 235), AccentDim = EterniumUI_C(28, 74, 176),
-        Success = EterniumUI_C(22, 163, 74), Warning = EterniumUI_C(217, 119, 6), Error = EterniumUI_C(220, 38, 38), Info = EterniumUI_C(37, 99, 235),
+        Background = EterniumUI._Internal.EterniumUI_C(246, 247, 249), Card = EterniumUI._Internal.EterniumUI_C(255, 255, 255), CardHover = EterniumUI._Internal.EterniumUI_C(240, 242, 245),
+        Border = EterniumUI._Internal.EterniumUI_C(220, 224, 230), BorderHover = EterniumUI._Internal.EterniumUI_C(190, 196, 205), TabActive = EterniumUI._Internal.EterniumUI_C(224, 234, 252),
+        Text = EterniumUI._Internal.EterniumUI_C(25, 28, 35), TextDim = EterniumUI._Internal.EterniumUI_C(100, 107, 117),
+        Accent = EterniumUI._Internal.EterniumUI_C(37, 99, 235), AccentDim = EterniumUI._Internal.EterniumUI_C(28, 74, 176),
+        Success = EterniumUI._Internal.EterniumUI_C(22, 163, 74), Warning = EterniumUI._Internal.EterniumUI_C(217, 119, 6), Error = EterniumUI._Internal.EterniumUI_C(220, 38, 38), Info = EterniumUI._Internal.EterniumUI_C(37, 99, 235),
         Radius = 8, RadiusWindow = 12,
     },
     Ocean = {
-        Background = EterniumUI_C(6, 14, 26), Card = EterniumUI_C(10, 20, 36), CardHover = EterniumUI_C(15, 27, 46),
-        Border = EterniumUI_C(24, 40, 62), BorderHover = EterniumUI_C(38, 60, 90), TabActive = EterniumUI_C(10, 32, 56),
-        Text = EterniumUI_C(222, 234, 246), TextDim = EterniumUI_C(108, 128, 148),
-        Accent = EterniumUI_C(56, 189, 248), AccentDim = EterniumUI_C(37, 140, 190),
-        Success = EterniumUI_C(115, 200, 150), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(56, 189, 248),
+        Background = EterniumUI._Internal.EterniumUI_C(6, 14, 26), Card = EterniumUI._Internal.EterniumUI_C(10, 20, 36), CardHover = EterniumUI._Internal.EterniumUI_C(15, 27, 46),
+        Border = EterniumUI._Internal.EterniumUI_C(24, 40, 62), BorderHover = EterniumUI._Internal.EterniumUI_C(38, 60, 90), TabActive = EterniumUI._Internal.EterniumUI_C(10, 32, 56),
+        Text = EterniumUI._Internal.EterniumUI_C(222, 234, 246), TextDim = EterniumUI._Internal.EterniumUI_C(108, 128, 148),
+        Accent = EterniumUI._Internal.EterniumUI_C(56, 189, 248), AccentDim = EterniumUI._Internal.EterniumUI_C(37, 140, 190),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(56, 189, 248),
         Radius = 8, RadiusWindow = 12,
     },
     Sunset = {
-        Background = EterniumUI_C(32, 15, 22), Card = EterniumUI_C(42, 20, 29), CardHover = EterniumUI_C(52, 26, 36),
-        Border = EterniumUI_C(70, 34, 46), BorderHover = EterniumUI_C(100, 50, 64), TabActive = EterniumUI_C(58, 32, 20),
-        Text = EterniumUI_C(246, 232, 226), TextDim = EterniumUI_C(158, 124, 118),
-        Accent = EterniumUI_C(250, 204, 21), AccentDim = EterniumUI_C(196, 158, 12),
-        Success = EterniumUI_C(115, 200, 150), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(250, 204, 21),
+        Background = EterniumUI._Internal.EterniumUI_C(32, 15, 22), Card = EterniumUI._Internal.EterniumUI_C(42, 20, 29), CardHover = EterniumUI._Internal.EterniumUI_C(52, 26, 36),
+        Border = EterniumUI._Internal.EterniumUI_C(70, 34, 46), BorderHover = EterniumUI._Internal.EterniumUI_C(100, 50, 64), TabActive = EterniumUI._Internal.EterniumUI_C(58, 32, 20),
+        Text = EterniumUI._Internal.EterniumUI_C(246, 232, 226), TextDim = EterniumUI._Internal.EterniumUI_C(158, 124, 118),
+        Accent = EterniumUI._Internal.EterniumUI_C(250, 204, 21), AccentDim = EterniumUI._Internal.EterniumUI_C(196, 158, 12),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(250, 204, 21),
         Radius = 10, RadiusWindow = 14,
     },
     Mono = {
-        Background = EterniumUI_C(18, 18, 18), Card = EterniumUI_C(26, 26, 26), CardHover = EterniumUI_C(34, 34, 34),
-        Border = EterniumUI_C(48, 48, 48), BorderHover = EterniumUI_C(72, 72, 72), TabActive = EterniumUI_C(40, 40, 40),
-        Text = EterniumUI_C(238, 238, 238), TextDim = EterniumUI_C(132, 132, 132),
-        Accent = EterniumUI_C(238, 238, 238), AccentDim = EterniumUI_C(179, 179, 179),
-        Success = EterniumUI_C(238, 238, 238), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(238, 238, 238),
+        Background = EterniumUI._Internal.EterniumUI_C(18, 18, 18), Card = EterniumUI._Internal.EterniumUI_C(26, 26, 26), CardHover = EterniumUI._Internal.EterniumUI_C(34, 34, 34),
+        Border = EterniumUI._Internal.EterniumUI_C(48, 48, 48), BorderHover = EterniumUI._Internal.EterniumUI_C(72, 72, 72), TabActive = EterniumUI._Internal.EterniumUI_C(40, 40, 40),
+        Text = EterniumUI._Internal.EterniumUI_C(238, 238, 238), TextDim = EterniumUI._Internal.EterniumUI_C(132, 132, 132),
+        Accent = EterniumUI._Internal.EterniumUI_C(238, 238, 238), AccentDim = EterniumUI._Internal.EterniumUI_C(179, 179, 179),
+        Success = EterniumUI._Internal.EterniumUI_C(238, 238, 238), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(238, 238, 238),
         Radius = 4, RadiusWindow = 8,
     },
     Amethyst = {
-        Background = EterniumUI_C(22, 17, 32), Card = EterniumUI_C(29, 23, 42), CardHover = EterniumUI_C(37, 30, 53),
-        Border = EterniumUI_C(50, 42, 72), BorderHover = EterniumUI_C(74, 62, 104), TabActive = EterniumUI_C(40, 28, 62),
-        Text = EterniumUI_C(238, 232, 248), TextDim = EterniumUI_C(138, 128, 158),
-        Accent = EterniumUI_C(192, 132, 252), AccentDim = EterniumUI_C(147, 98, 196),
-        Success = EterniumUI_C(115, 200, 150), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(192, 132, 252),
+        Background = EterniumUI._Internal.EterniumUI_C(22, 17, 32), Card = EterniumUI._Internal.EterniumUI_C(29, 23, 42), CardHover = EterniumUI._Internal.EterniumUI_C(37, 30, 53),
+        Border = EterniumUI._Internal.EterniumUI_C(50, 42, 72), BorderHover = EterniumUI._Internal.EterniumUI_C(74, 62, 104), TabActive = EterniumUI._Internal.EterniumUI_C(40, 28, 62),
+        Text = EterniumUI._Internal.EterniumUI_C(238, 232, 248), TextDim = EterniumUI._Internal.EterniumUI_C(138, 128, 158),
+        Accent = EterniumUI._Internal.EterniumUI_C(192, 132, 252), AccentDim = EterniumUI._Internal.EterniumUI_C(147, 98, 196),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(192, 132, 252),
         Radius = 8, RadiusWindow = 12,
     },
     Rose = {
-        Background = EterniumUI_C(26, 14, 20), Card = EterniumUI_C(35, 19, 27), CardHover = EterniumUI_C(44, 25, 34),
-        Border = EterniumUI_C(62, 34, 48), BorderHover = EterniumUI_C(92, 50, 70), TabActive = EterniumUI_C(52, 22, 38),
-        Text = EterniumUI_C(248, 232, 238), TextDim = EterniumUI_C(158, 128, 140),
-        Accent = EterniumUI_C(244, 114, 182), AccentDim = EterniumUI_C(190, 80, 138),
-        Success = EterniumUI_C(115, 200, 150), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(244, 114, 182),
+        Background = EterniumUI._Internal.EterniumUI_C(26, 14, 20), Card = EterniumUI._Internal.EterniumUI_C(35, 19, 27), CardHover = EterniumUI._Internal.EterniumUI_C(44, 25, 34),
+        Border = EterniumUI._Internal.EterniumUI_C(62, 34, 48), BorderHover = EterniumUI._Internal.EterniumUI_C(92, 50, 70), TabActive = EterniumUI._Internal.EterniumUI_C(52, 22, 38),
+        Text = EterniumUI._Internal.EterniumUI_C(248, 232, 238), TextDim = EterniumUI._Internal.EterniumUI_C(158, 128, 140),
+        Accent = EterniumUI._Internal.EterniumUI_C(244, 114, 182), AccentDim = EterniumUI._Internal.EterniumUI_C(190, 80, 138),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(244, 114, 182),
         Radius = 8, RadiusWindow = 12,
     },
     Aqua = {
-        Background = EterniumUI_C(8, 20, 20), Card = EterniumUI_C(12, 27, 27), CardHover = EterniumUI_C(17, 35, 35),
-        Border = EterniumUI_C(28, 52, 50), BorderHover = EterniumUI_C(42, 76, 73), TabActive = EterniumUI_C(14, 42, 40),
-        Text = EterniumUI_C(226, 242, 240), TextDim = EterniumUI_C(116, 140, 138),
-        Accent = EterniumUI_C(45, 212, 191), AccentDim = EterniumUI_C(30, 160, 144),
-        Success = EterniumUI_C(45, 212, 191), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(45, 212, 191),
+        Background = EterniumUI._Internal.EterniumUI_C(8, 20, 20), Card = EterniumUI._Internal.EterniumUI_C(12, 27, 27), CardHover = EterniumUI._Internal.EterniumUI_C(17, 35, 35),
+        Border = EterniumUI._Internal.EterniumUI_C(28, 52, 50), BorderHover = EterniumUI._Internal.EterniumUI_C(42, 76, 73), TabActive = EterniumUI._Internal.EterniumUI_C(14, 42, 40),
+        Text = EterniumUI._Internal.EterniumUI_C(226, 242, 240), TextDim = EterniumUI._Internal.EterniumUI_C(116, 140, 138),
+        Accent = EterniumUI._Internal.EterniumUI_C(45, 212, 191), AccentDim = EterniumUI._Internal.EterniumUI_C(30, 160, 144),
+        Success = EterniumUI._Internal.EterniumUI_C(45, 212, 191), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(45, 212, 191),
         Radius = 8, RadiusWindow = 12,
     },
     Nocturne = {
-        Background = EterniumUI_C(9, 11, 22), Card = EterniumUI_C(14, 17, 30), CardHover = EterniumUI_C(20, 24, 40),
-        Border = EterniumUI_C(30, 36, 58), BorderHover = EterniumUI_C(46, 54, 86), TabActive = EterniumUI_C(20, 24, 50),
-        Text = EterniumUI_C(228, 232, 246), TextDim = EterniumUI_C(122, 130, 156),
-        Accent = EterniumUI_C(129, 140, 248), AccentDim = EterniumUI_C(96, 105, 196),
-        Success = EterniumUI_C(115, 200, 150), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(129, 140, 248),
+        Background = EterniumUI._Internal.EterniumUI_C(9, 11, 22), Card = EterniumUI._Internal.EterniumUI_C(14, 17, 30), CardHover = EterniumUI._Internal.EterniumUI_C(20, 24, 40),
+        Border = EterniumUI._Internal.EterniumUI_C(30, 36, 58), BorderHover = EterniumUI._Internal.EterniumUI_C(46, 54, 86), TabActive = EterniumUI._Internal.EterniumUI_C(20, 24, 50),
+        Text = EterniumUI._Internal.EterniumUI_C(228, 232, 246), TextDim = EterniumUI._Internal.EterniumUI_C(122, 130, 156),
+        Accent = EterniumUI._Internal.EterniumUI_C(129, 140, 248), AccentDim = EterniumUI._Internal.EterniumUI_C(96, 105, 196),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(129, 140, 248),
         Radius = 6, RadiusWindow = 10,
     },
     Pumpkin = {
-        Background = EterniumUI_C(24, 17, 12), Card = EterniumUI_C(32, 23, 16), CardHover = EterniumUI_C(41, 29, 20),
-        Border = EterniumUI_C(58, 42, 28), BorderHover = EterniumUI_C(87, 63, 42), TabActive = EterniumUI_C(52, 36, 20),
-        Text = EterniumUI_C(244, 236, 228), TextDim = EterniumUI_C(156, 140, 124),
-        Accent = EterniumUI_C(249, 115, 22), AccentDim = EterniumUI_C(194, 87, 14),
-        Success = EterniumUI_C(115, 200, 150), Warning = EterniumUI_C(240, 180, 90), Error = EterniumUI_C(230, 95, 95), Info = EterniumUI_C(249, 115, 22),
+        Background = EterniumUI._Internal.EterniumUI_C(24, 17, 12), Card = EterniumUI._Internal.EterniumUI_C(32, 23, 16), CardHover = EterniumUI._Internal.EterniumUI_C(41, 29, 20),
+        Border = EterniumUI._Internal.EterniumUI_C(58, 42, 28), BorderHover = EterniumUI._Internal.EterniumUI_C(87, 63, 42), TabActive = EterniumUI._Internal.EterniumUI_C(52, 36, 20),
+        Text = EterniumUI._Internal.EterniumUI_C(244, 236, 228), TextDim = EterniumUI._Internal.EterniumUI_C(156, 140, 124),
+        Accent = EterniumUI._Internal.EterniumUI_C(249, 115, 22), AccentDim = EterniumUI._Internal.EterniumUI_C(194, 87, 14),
+        Success = EterniumUI._Internal.EterniumUI_C(115, 200, 150), Warning = EterniumUI._Internal.EterniumUI_C(240, 180, 90), Error = EterniumUI._Internal.EterniumUI_C(230, 95, 95), Info = EterniumUI._Internal.EterniumUI_C(249, 115, 22),
         Radius = 10, RadiusWindow = 14,
     },
 }
@@ -8910,7 +8911,7 @@ end
 
 function EterniumUI:GetReducedMotion() return EterniumUI_ReducedMotion end
 
-local function EterniumUI_ConnectGlobal(signal, callback)
+EterniumUI._Internal.EterniumUI_ConnectGlobal = function(signal, callback)
     local connection = signal:Connect(function(...)
         if not EterniumUI_Destroyed then callback(...) end
     end)
@@ -8918,17 +8919,17 @@ local function EterniumUI_ConnectGlobal(signal, callback)
     return connection
 end
 
-local function EterniumUI_SafeCall(callback, ...)
+EterniumUI._Internal.EterniumUI_SafeCall = function(callback, ...)
     if type(callback) ~= "function" then return true end
     local ok, result = pcall(callback, ...)
 
     return ok, result
 end
 
-local function EterniumUI_SafeUserCall(callback, ...)
+EterniumUI._Internal.EterniumUI_SafeUserCall = function(callback, ...)
     if type(callback) ~= "function" then return true end
     local caller = coroutine.running()
-    if not caller or not coroutine.isyieldable() then return EterniumUI_SafeCall(callback, ...) end
+    if not caller or not coroutine.isyieldable() then return EterniumUI._Internal.EterniumUI_SafeCall(callback, ...) end
     local args = table.pack(...)
     local finished, waiting = false, false
     local callOk, result
@@ -8943,7 +8944,7 @@ local function EterniumUI_SafeUserCall(callback, ...)
     end)
     if not started then
 
-        return EterniumUI_SafeCall(callback, table.unpack(args, 1, args.n))
+        return EterniumUI._Internal.EterniumUI_SafeCall(callback, table.unpack(args, 1, args.n))
     end
     if not finished then
         waiting = true
@@ -8952,10 +8953,10 @@ local function EterniumUI_SafeUserCall(callback, ...)
     return callOk, result
 end
 
-local function EterniumUI_Copy(value)
+EterniumUI._Internal.EterniumUI_Copy = function(value)
     if type(value) ~= "table" then return value end
     local copy = {}
-    for k, v in pairs(value) do copy[k] = EterniumUI_Copy(v) end
+    for k, v in pairs(value) do copy[k] = EterniumUI._Internal.EterniumUI_Copy(v) end
     return copy
 end
 
@@ -8966,7 +8967,7 @@ local EterniumUI_Ease = {
     Pop = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 }
 
-local function EterniumUI_Animate(target, info, properties)
+EterniumUI._Internal.EterniumUI_Animate = function(target, info, properties)
     if EterniumUI_ReducedMotion then
         local duration = math.min(tonumber(info.Time) or 0.05, 0.05)
         info = TweenInfo.new(duration, info.EasingStyle or Enum.EasingStyle.Quart, info.EasingDirection or Enum.EasingDirection.Out)
@@ -8981,44 +8982,44 @@ EterniumUI_Notify.Max = 6
 
 local EterniumUI_HoveredSlider = nil
 local EterniumUI_Pointer = { input = nil, move = nil, finish = nil, ready = false }
-local function EterniumUI_StartPointer(input, move, finish)
-    if EterniumUI_Pointer.finish then EterniumUI_SafeCall(EterniumUI_Pointer.finish) end
+EterniumUI._Internal.EterniumUI_StartPointer = function(input, move, finish)
+    if EterniumUI_Pointer.finish then EterniumUI._Internal.EterniumUI_SafeCall(EterniumUI_Pointer.finish) end
     EterniumUI_Pointer.input, EterniumUI_Pointer.move, EterniumUI_Pointer.finish = input, move, finish
     if EterniumUI_Pointer.ready then return end
     EterniumUI_Pointer.ready = true
-    EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(event)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(event)
         local active = EterniumUI_Pointer.input
         if not active or not EterniumUI_Pointer.move then return end
         if (active.UserInputType == Enum.UserInputType.Touch and event == active) or
            (active.UserInputType == Enum.UserInputType.MouseButton1 and event.UserInputType == Enum.UserInputType.MouseMovement) then
-            EterniumUI_SafeCall(EterniumUI_Pointer.move, event)
+            EterniumUI._Internal.EterniumUI_SafeCall(EterniumUI_Pointer.move, event)
         end
     end)
-    EterniumUI_ConnectGlobal(UserInputService.InputEnded, function(event)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputEnded, function(event)
         local active = EterniumUI_Pointer.input
         if active and (event == active or (active.UserInputType == Enum.UserInputType.MouseButton1 and event.UserInputType == Enum.UserInputType.MouseButton1)) then
             local done = EterniumUI_Pointer.finish
             EterniumUI_Pointer.input, EterniumUI_Pointer.move, EterniumUI_Pointer.finish = nil, nil, nil
-            EterniumUI_SafeCall(done)
+            EterniumUI._Internal.EterniumUI_SafeCall(done)
         end
     end)
 end
 local EterniumUI_CapturingKeybind = nil
 local EterniumUI_LastCaptureInput = nil
 local EterniumUI_KeybindHandlers, EterniumUI_KeybindDispatcherReady = {}, false
-local function EterniumUI_RegisterKeybind(callback)
+EterniumUI._Internal.EterniumUI_RegisterKeybind = function(callback)
     table.insert(EterniumUI_KeybindHandlers, callback)
     if EterniumUI_KeybindDispatcherReady then return end
     EterniumUI_KeybindDispatcherReady = true
-    EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
-        for _, handler in ipairs(EterniumUI_KeybindHandlers) do EterniumUI_SafeCall(handler, input, processed) end
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
+        for _, handler in ipairs(EterniumUI_KeybindHandlers) do EterniumUI._Internal.EterniumUI_SafeCall(handler, input, processed) end
     end)
-    EterniumUI_ConnectGlobal(UserInputService.InputEnded, function(input)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputEnded, function(input)
         local capture = EterniumUI_CapturingKeybind
-        if capture and capture._captureEnded then EterniumUI_SafeCall(capture._captureEnded, input) end
+        if capture and capture._captureEnded then EterniumUI._Internal.EterniumUI_SafeCall(capture._captureEnded, input) end
     end)
 end
-local function EterniumUI_CurrentModifiers(excluded)
+EterniumUI._Internal.EterniumUI_CurrentModifiers = function(excluded)
     local function down(key) return key ~= excluded and UserInputService:IsKeyDown(key) end
     local result = ""
     if down(Enum.KeyCode.LeftControl) or down(Enum.KeyCode.RightControl) then result = result .. "Ctrl+" end
@@ -9026,27 +9027,27 @@ local function EterniumUI_CurrentModifiers(excluded)
     if down(Enum.KeyCode.LeftAlt) or down(Enum.KeyCode.RightAlt) then result = result .. "Alt+" end
     return result
 end
-local function EterniumUI_ModifierToken(key)
+EterniumUI._Internal.EterniumUI_ModifierToken = function(key)
     if key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.RightControl then return "Ctrl+" end
     if key == Enum.KeyCode.LeftShift or key == Enum.KeyCode.RightShift then return "Shift+" end
     if key == Enum.KeyCode.LeftAlt or key == Enum.KeyCode.RightAlt then return "Alt+" end
     return nil
 end
-local function EterniumUI_UpgradeMinimizeKey(data)
+EterniumUI._Internal.EterniumUI_UpgradeMinimizeKey = function(data)
     local entry, meta = data._minimize_key, data._meta
     if type(entry) ~= "table" or type(entry.value) ~= "string" or type(entry.mods) ~= "string" then return end
     if type(meta) == "table" and type(meta.minimizeKeyFormat) == "number" and meta.minimizeKeyFormat >= 2 then return end
     local key = Enum.KeyCode[entry.value]
-    local token = key and EterniumUI_ModifierToken(key)
+    local token = key and EterniumUI._Internal.EterniumUI_ModifierToken(key)
     if not token then return end
     local first, last = entry.mods:find(token, 1, true)
     if first then entry.mods = entry.mods:sub(1, first - 1) .. entry.mods:sub(last + 1) end
 end
 local EterniumUI_SliderDispatcherReady = false
-local function EterniumUI_EnsureSliderDispatcher()
+EterniumUI._Internal.EterniumUI_EnsureSliderDispatcher = function()
     if EterniumUI_SliderDispatcherReady then return end
     EterniumUI_SliderDispatcherReady = true
-    EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(i, p)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(i, p)
         if p or EterniumUI_CapturingKeybind then return end
         local slider = EterniumUI_HoveredSlider
         if not slider or UserInputService:GetFocusedTextBox() then return end
@@ -9061,7 +9062,7 @@ local function EterniumUI_EnsureSliderDispatcher()
     end)
 end
 
-local function EterniumUI_Paint(fn, element)
+EterniumUI._Internal.EterniumUI_Paint = function(fn, element)
     local entry = { fn = fn, element = element }
     table.insert(EterniumUI_Painters, entry)
     if element then
@@ -9073,7 +9074,7 @@ local function EterniumUI_Paint(fn, element)
     return entry
 end
 
-local function EterniumUI_ClearPaintersFor(elementOrElements)
+EterniumUI._Internal.EterniumUI_ClearPaintersFor = function(elementOrElements)
     local elements = typeof(elementOrElements) == "Instance" and { elementOrElements } or elementOrElements
     local removed, any = {}, false
     for _, element in ipairs(elements) do
@@ -9096,7 +9097,7 @@ local function EterniumUI_ClearPaintersFor(elementOrElements)
     for i = write, count do EterniumUI_Painters[i] = nil end
 end
 
-local function EterniumUI_Connect(element, signal, fn)
+EterniumUI._Internal.EterniumUI_Connect = function(element, signal, fn)
     local conn = signal:Connect(function(...)
         if not EterniumUI_Destroyed then fn(...) end
     end)
@@ -9105,7 +9106,7 @@ local function EterniumUI_Connect(element, signal, fn)
     return conn
 end
 
-local function EterniumUI_RegTrans(inst, factor)
+EterniumUI._Internal.EterniumUI_RegTrans = function(inst, factor)
     local f = factor or 0.55
     table.insert(EterniumUI_TransSurf, inst)
     EterniumUI_TransFactors[inst] = f
@@ -9113,13 +9114,13 @@ local function EterniumUI_RegTrans(inst, factor)
     return inst
 end
 
-local function EterniumUI_OnThemeChange(fn)
+EterniumUI._Internal.EterniumUI_OnThemeChange = function(fn)
     table.insert(EterniumUI_ThemeListeners, fn)
     return fn
 end
 
 local EterniumUI_RepaintQueued = false
-local function EterniumUI_Repaint()
+EterniumUI._Internal.EterniumUI_Repaint = function()
     if EterniumUI_RepaintQueued then return end
     EterniumUI_RepaintQueued = true
     task.defer(function()
@@ -9132,38 +9133,38 @@ local function EterniumUI_Repaint()
     end)
 end
 
-EterniumUI_OnLocaleChange(function() EterniumUI_Repaint() end)
+EterniumUI._Internal.EterniumUI_OnLocaleChange(function() EterniumUI._Internal.EterniumUI_Repaint() end)
 
-local function EterniumUI_ColorsEqual(a, b)
+EterniumUI._Internal.EterniumUI_ColorsEqual = function(a, b)
     return typeof(a) == "Color3" and typeof(b) == "Color3" and
         math.abs(a.R - b.R) < 0.00001 and math.abs(a.G - b.G) < 0.00001 and math.abs(a.B - b.B) < 0.00001
 end
 
-local function EterniumUI_SyncAccentControls(cancelPending)
+EterniumUI._Internal.EterniumUI_SyncAccentControls = function(cancelPending)
     for _, window in ipairs(EterniumUI_Windows) do
         local picker = window._accentPicker
-        if picker and picker._row and picker._row.Parent and (not EterniumUI_ColorsEqual(picker.Value, EterniumUI_Theme.Accent) or (cancelPending and window._pendingColorUpdates and window._pendingColorUpdates[picker])) then
+        if picker and picker._row and picker._row.Parent and (not EterniumUI._Internal.EterniumUI_ColorsEqual(picker.Value, EterniumUI_Theme.Accent) or (cancelPending and window._pendingColorUpdates and window._pendingColorUpdates[picker])) then
             picker:Set(EterniumUI_Theme.Accent, true)
         end
     end
 end
 
-local function EterniumUI_SetAccentColor(color, useThemeAccent)
+EterniumUI._Internal.EterniumUI_SetAccentColor = function(color, useThemeAccent)
     if typeof(color) ~= "Color3" then return false, "Expected a Color3" end
     EterniumUI_AccentMode = useThemeAccent and "theme" or "custom"
     EterniumUI_Theme.Accent = color
     local original = EterniumUI_Themes[EterniumUI_CurrentThemeName] or EterniumUI_Themes.Default
-    if EterniumUI_ColorsEqual(color, original.Accent) then
+    if EterniumUI._Internal.EterniumUI_ColorsEqual(color, original.Accent) then
         EterniumUI_Theme.AccentDim = original.AccentDim
     else
-        EterniumUI_Theme.AccentDim = EterniumUI_C(math.floor(color.R * 255 * 0.75), math.floor(color.G * 255 * 0.75), math.floor(color.B * 255 * 0.75))
+        EterniumUI_Theme.AccentDim = EterniumUI._Internal.EterniumUI_C(math.floor(color.R * 255 * 0.75), math.floor(color.G * 255 * 0.75), math.floor(color.B * 255 * 0.75))
     end
-    EterniumUI_Repaint()
-    EterniumUI_SyncAccentControls(useThemeAccent)
+    EterniumUI._Internal.EterniumUI_Repaint()
+    EterniumUI._Internal.EterniumUI_SyncAccentControls(useThemeAccent)
     return true
 end
 
-local function EterniumUI_ApplyThemeAndRepaint(name)
+EterniumUI._Internal.EterniumUI_ApplyThemeAndRepaint = function(name)
     local clean = tostring(name):lower():gsub("^%s+", ""):gsub("%s+$", "")
     local resolved = EterniumUI_ThemeAliases[clean] or name
     local t = EterniumUI_Themes[resolved] or EterniumUI_Themes.Default
@@ -9172,8 +9173,8 @@ local function EterniumUI_ApplyThemeAndRepaint(name)
     for k, v in pairs(t) do EterniumUI_Theme[k] = v end
     if not EterniumUI_Theme.Radius then EterniumUI_Theme.Radius = 6 end
     if not EterniumUI_Theme.RadiusWindow then EterniumUI_Theme.RadiusWindow = 10 end
-    EterniumUI_Repaint()
-    EterniumUI_SyncAccentControls(true)
+    EterniumUI._Internal.EterniumUI_Repaint()
+    EterniumUI._Internal.EterniumUI_SyncAccentControls(true)
     for _, fn in ipairs(EterniumUI_ThemeListeners) do
         pcall(fn, EterniumUI_CurrentThemeName)
     end
@@ -9181,12 +9182,12 @@ end
 
 function EterniumUI:SetTheme(name)
     if EterniumUI_Destroyed then return false, "Library was destroyed" end
-    EterniumUI_ApplyThemeAndRepaint(name)
+    EterniumUI._Internal.EterniumUI_ApplyThemeAndRepaint(name)
 end
 
 function EterniumUI:OnThemeChanged(callback)
     if EterniumUI_Destroyed or type(callback) ~= "function" then return false end
-    return EterniumUI_OnThemeChange(callback)
+    return EterniumUI._Internal.EterniumUI_OnThemeChange(callback)
 end
 
 function EterniumUI:GetTheme()
@@ -9225,13 +9226,13 @@ function EterniumUI:RegisterTheme(name, colors, base)
     EterniumUI_Themes[name] = result
     EterniumUI_ThemeAliases[key] = name
     for _, fn in ipairs(EterniumUI_ThemeListListeners) do pcall(fn, table.clone(EterniumUI_ThemeNames)) end
-    if EterniumUI_CurrentThemeName == name then EterniumUI_ApplyThemeAndRepaint(name) end
+    if EterniumUI_CurrentThemeName == name then EterniumUI._Internal.EterniumUI_ApplyThemeAndRepaint(name) end
     return true
 end
 
 function EterniumUI:SetAccent(color)
     if EterniumUI_Destroyed then return false, "Library was destroyed" end
-    return EterniumUI_SetAccentColor(color)
+    return EterniumUI._Internal.EterniumUI_SetAccentColor(color)
 end
 
 EterniumUI.Compat = {
@@ -9246,7 +9247,7 @@ EterniumUI.Compat = {
 
 local EterniumUI_DefaultLogoData = "iVBORw0KGgoAAAANSUhEUgAAAQsAAAE6CAYAAAABc3daAAAACXBIWXMAAAsTAAALEwEAmpwYAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAOdEVYdFNvZnR3YXJlAEZpZ21hnrGWYwAABWpJREFUeAHt3NFRI0cUQNGWi3/IYJWBCWlDWWdiZ+AUnIGdgTORh7XGKyiJvawRmpHOqepqSRR/cKv7IbTZTQbAd/w0AAKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxABKxAJK7waV92Ww2vwxYOCcLIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELIBELILkbwFXZ7XbbaXuY1rx/Ong87182m81v4w3EAlbgSADux/MAzI8fxpmIBVzIFID5l3u7X/fjeRAO94sTC3hnr1wDnjyObyeAs50CzkEsIDhxCtiOD7wGXJpYcLPWdg24NLHg6py4BrwMw1WfAs5BLFiN/UlgO/699x9eAx72r43hFHA2YsFinIjB/NxJ4MLEgg9zcD0QgxUSC97NkRg8HjwXg5UTCzIxuG1iwX9exODw/wnEALG4Jd+JwXbAK8TiiuxjMC8x4F2JxYqciMHhgrMRiwURA5ZMLC7v8xSJz0MMWDixuLztgBXwGZxAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAIhZAcje4tF/3Cz7SX+ONxOLy/t5sNn8MWDjXECARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyARCyC5GwAHdrvddtoepvU4rftpfX0uFnBDphA8RWC7X5/2++Fr21PfKxZwJfYhmE8ET/scg3nNX/8hYgEr8EoIDl/74RAUYgELsJ8TzOt+PD8RPK2zhqAQCzizUwPD8e1EsB0rIBbwPxyE4Gk/djXYjishFnDCuQeGayMW3KQlDAzXRiy4Si8GhsfeTyAEbyQWrM61DAzXRixYlFsaGK6NWPBhXrzV+NjAcDtYLLHgXRgYXj+xIHllYCgEN0IsODUwnJc5AV+JxZXzlwPei1is2JGB4c8jfjYBvJVYLJSBIUuzmX4od4NL+n1afw4hYOHEAkh8ujeQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQiAWQ/APUH6mCV+sc5wAAAABJRU5ErkJggg=="
 
-local function EterniumUI_DecodeLogo(value)
+EterniumUI._Internal.EterniumUI_DecodeLogo = function(value)
     local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
     local bytes, accumulator, bits = {}, 0, 0
     for i = 1, #value do
@@ -9266,36 +9267,36 @@ local function EterniumUI_DecodeLogo(value)
     return table.concat(bytes)
 end
 
-local function EterniumUI_SetLogoAsset(asset)
+EterniumUI._Internal.EterniumUI_SetLogoAsset = function(asset)
     if type(asset) ~= "string" or asset == "" then return false end
     EterniumUI_LogoAsset = asset
     for owner, callback in pairs(EterniumUI_LogoWatchers) do
-        if owner.Parent then EterniumUI_SafeCall(callback, asset) end
+        if owner.Parent then EterniumUI._Internal.EterniumUI_SafeCall(callback, asset) end
     end
     table.clear(EterniumUI_LogoWatchers)
     return true
 end
 
-local function EterniumUI_CancelTask(pending)
+EterniumUI._Internal.EterniumUI_CancelTask = function(pending)
     if not pending then return end
     if type(pending) == "thread" and (pending == coroutine.running() or coroutine.status(pending) ~= "suspended") then return end
     pcall(task.cancel, pending)
 end
 
-local function EterniumUI_CancelLogoTask()
+EterniumUI._Internal.EterniumUI_CancelLogoTask = function()
     local pending = EterniumUI_LogoTask
     EterniumUI_LogoTask = nil
-    EterniumUI_CancelTask(pending)
+    EterniumUI._Internal.EterniumUI_CancelTask(pending)
 end
 
-local function EterniumUI_LoadLogo(options)
+EterniumUI._Internal.EterniumUI_LoadLogo = function(options)
     local supplied = options.LogoAsset
     if type(supplied) == "number" then supplied = "rbxassetid://" .. tostring(supplied) end
     if type(supplied) == "string" and supplied ~= "" then
         EterniumUI_LogoRequest = EterniumUI_LogoRequest + 1
-        EterniumUI_CancelLogoTask()
+        EterniumUI._Internal.EterniumUI_CancelLogoTask()
         EterniumUI_LogoLoading = false
-        EterniumUI_SetLogoAsset(supplied)
+        EterniumUI._Internal.EterniumUI_SetLogoAsset(supplied)
         return
     end
     if options.LoadLogo == false or EterniumUI_LogoAsset or EterniumUI_LogoLoading then return end
@@ -9312,7 +9313,7 @@ local function EterniumUI_LoadLogo(options)
         if isfile(filename) then return customAsset(filename) end
     end)
     if cached and type(existing) == "string" and existing ~= "" then
-        EterniumUI_SetLogoAsset(existing)
+        EterniumUI._Internal.EterniumUI_SetLogoAsset(existing)
         return
     end
     if type(writefile) ~= "function" then return end
@@ -9323,7 +9324,7 @@ local function EterniumUI_LoadLogo(options)
         if EterniumUI_Destroyed or requestId ~= EterniumUI_LogoRequest then return end
         local ok, result = pcall(function()
             local data
-            local data = EterniumUI_DecodeLogo(EterniumUI_DefaultLogoData)
+            local data = EterniumUI._Internal.EterniumUI_DecodeLogo(EterniumUI_DefaultLogoData)
             if type(data) ~= "string" or data:sub(1, 8) ~= string.char(137, 80, 78, 71, 13, 10, 26, 10) then
                 error("The logo response is not a PNG image")
             end
@@ -9335,13 +9336,13 @@ local function EterniumUI_LoadLogo(options)
         if EterniumUI_Destroyed or requestId ~= EterniumUI_LogoRequest then return end
         EterniumUI_LogoTask = nil
         EterniumUI_LogoLoading = false
-        if ok and EterniumUI_SetLogoAsset(result) then return end
+        if ok and EterniumUI._Internal.EterniumUI_SetLogoAsset(result) then return end
         table.clear(EterniumUI_LogoWatchers)
 
     end)
 end
 
-local function EterniumUI_CreateLogo(parent, size, color)
+EterniumUI._Internal.EterniumUI_CreateLogo = function(parent, size, color)
     local root = Instance.new("Frame")
     root.Name = "EterniumUI_Logo"
     root.Size = UDim2.fromOffset(size, size)
@@ -9382,7 +9383,7 @@ local function EterniumUI_CreateLogo(parent, size, color)
         for _, part in ipairs(bars) do part.BackgroundColor3 = shade end
     end
     repaint()
-    EterniumUI_Paint(repaint, root)
+    EterniumUI._Internal.EterniumUI_Paint(repaint, root)
     local fetchConnection
     local function setImage(asset)
         if not image.Parent then return end
@@ -9416,7 +9417,7 @@ local function EterniumUI_CreateLogo(parent, size, color)
     root.Destroying:Connect(function()
         if fetchConnection then fetchConnection:Disconnect(); fetchConnection = nil end
         EterniumUI_LogoWatchers[root] = nil
-        EterniumUI_ClearPaintersFor(root)
+        EterniumUI._Internal.EterniumUI_ClearPaintersFor(root)
     end)
     return root
 end
@@ -9543,15 +9544,15 @@ local EterniumUI_IconGlyphs = {
     ["circle-x"] = "×",
     ["circle-check"] = "✓",
 }
-local function EterniumUI_NormalizeIcon(icon)
+EterniumUI._Internal.EterniumUI_NormalizeIcon = function(icon)
     if type(icon) ~= "string" then return nil end
     local _, name = icon:match("^(%w+):(.+)$")
     name = (name or icon):lower():gsub("^%s+", ""):gsub("%s+$", "")
     name = name:gsub("[%s_]+", "-")
     return EterniumUI_IconAliases[name] or name
 end
-local function EterniumUI_IconGlyph(icon)
-    local name = EterniumUI_NormalizeIcon(icon)
+EterniumUI._Internal.EterniumUI_IconGlyph = function(icon)
+    local name = EterniumUI._Internal.EterniumUI_NormalizeIcon(icon)
     if not name then return "•" end
     return EterniumUI_IconGlyphs[name] or name:sub(1, 1):upper()
 end
@@ -9559,12 +9560,12 @@ local EterniumUI_IconState, EterniumUI_Lucide = "idle", nil
 local EterniumUI_IconWatchers = setmetatable({}, { __mode = "k" })
 local EterniumUI_LucideSource = "https://raw.githubusercontent.com/notpoiu/lucide-roblox-direct/d64d9e669ba2b9aad9491dbbf6a8443b3ffd173d/source.lua"
 
-local function EterniumUI_ResolveIcon(icon)
+EterniumUI._Internal.EterniumUI_ResolveIcon = function(icon)
     if type(icon) == "string" then
         if icon:match("^rbxassetid://%d+$") then return { Url = icon } end
         local set = icon:match("^(%w+):")
         set = (set or "lucide"):lower()
-        local name = EterniumUI_NormalizeIcon(icon)
+        local name = EterniumUI._Internal.EterniumUI_NormalizeIcon(icon)
         if set == "lucide" and EterniumUI_IconState == "ready" and EterniumUI_Lucide then
             local success, data = pcall(EterniumUI_Lucide.GetAsset, name)
             if success and type(data) == "table" and type(data.Url) == "string" and data.Url ~= "" then
@@ -9585,8 +9586,8 @@ local function EterniumUI_ResolveIcon(icon)
     return nil
 end
 
-local function EterniumUI_SetIconImage(image, icon)
-    local resolved = EterniumUI_ResolveIcon(icon)
+EterniumUI._Internal.EterniumUI_SetIconImage = function(image, icon)
+    local resolved = EterniumUI._Internal.EterniumUI_ResolveIcon(icon)
     local asset = resolved and resolved.Url
     image.Image = asset or ""
     image.ImageRectSize = resolved and resolved.ImageRectSize or Vector2.new(0, 0)
@@ -9612,7 +9613,7 @@ local function EterniumUI_SetIconImage(image, icon)
     end
 end
 
-local function EterniumUI_LoadIconList()
+EterniumUI._Internal.EterniumUI_LoadIconList = function()
     if EterniumUI_IconState ~= "idle" then return end
     EterniumUI_IconState = "loading"
     task.spawn(function()
@@ -9640,22 +9641,22 @@ local function EterniumUI_LoadIconList()
         for _, entry in ipairs(pending) do
             local image, icon = entry[1], entry[2]
             if image and image.Parent then
-                pcall(EterniumUI_SetIconImage, image, icon)
+                pcall(EterniumUI._Internal.EterniumUI_SetIconImage, image, icon)
             end
         end
     end)
 end
 
-local function EterniumUI_CreateIcon(parent, icon, size)
+EterniumUI._Internal.EterniumUI_CreateIcon = function(parent, icon, size)
     local img = Instance.new("ImageLabel")
     img.BackgroundTransparency = 1
     img.Size = UDim2.fromOffset(size or 16, size or 16)
     img.ScaleType = Enum.ScaleType.Fit
     img.Parent = parent
-    if type(icon) == "string" and not icon:match("^rbxassetid://%d+$") then EterniumUI_LoadIconList() end
-    EterniumUI_SetIconImage(img, icon)
+    if type(icon) == "string" and not icon:match("^rbxassetid://%d+$") then EterniumUI._Internal.EterniumUI_LoadIconList() end
+    EterniumUI._Internal.EterniumUI_SetIconImage(img, icon)
     local symbolicIcon = type(icon) == "string" and not icon:match("^rbxassetid://%d+$")
-    local normalizedIcon = symbolicIcon and EterniumUI_NormalizeIcon(icon) or nil
+    local normalizedIcon = symbolicIcon and EterniumUI._Internal.EterniumUI_NormalizeIcon(icon) or nil
     if normalizedIcon and normalizedIcon ~= "search" and normalizedIcon ~= "chevron-down" then
         img.BackgroundTransparency = 1
         local glyph = Instance.new("TextLabel")
@@ -9664,7 +9665,7 @@ local function EterniumUI_CreateIcon(parent, icon, size)
         glyph.Size = UDim2.fromScale(1, 1)
         glyph.Position = UDim2.fromScale(0, 0)
         glyph.Font = Enum.Font.GothamMedium
-        glyph.Text = EterniumUI_IconGlyph(icon)
+        glyph.Text = EterniumUI._Internal.EterniumUI_IconGlyph(icon)
         glyph.TextSize = math.max(12, (size or 16) - 1)
         glyph.TextColor3 = img.ImageColor3
         glyph.TextXAlignment = Enum.TextXAlignment.Center
@@ -9746,7 +9747,7 @@ local function EterniumUI_CreateIcon(parent, icon, size)
     return img
 end
 
-local function EterniumUI_HasIcon(icon)
+EterniumUI._Internal.EterniumUI_HasIcon = function(icon)
     if not icon then return false end
     if icon.Image ~= "" then return true end
     local glyph = icon:FindFirstChild("EterniumUI_IconGlyph")
@@ -9765,16 +9766,16 @@ local EterniumUI_TITLEBAR_HEIGHT = 54
 local EterniumUI_NOTIFY_WIDTH = 300
 local EterniumUI_ConfigFolder = "Eternium_Data"
 
-local function EterniumUI_KeyFilePath(configId)
+EterniumUI._Internal.EterniumUI_KeyFilePath = function(configId)
     local safeId = tostring(configId or "global"):gsub("[^%w%-_]", "_")
     return "eazyui_key_" .. safeId .. ".json"
 end
 
-local function EterniumUI_RandName(base)
+EterniumUI._Internal.EterniumUI_RandName = function(base)
     return base .. "_" .. tostring(math.random(10000000, 99999999))
 end
 
-local function EterniumUI_GuiParent()
+EterniumUI._Internal.EterniumUI_GuiParent = function()
     if type(gethui) == "function" then
         local ok, parent = pcall(gethui)
         if ok and parent then return parent end
@@ -9787,7 +9788,7 @@ local function EterniumUI_GuiParent()
     return playerGui or CoreGui
 end
 
-local function EterniumUI_InitGui(gui, order)
+EterniumUI._Internal.EterniumUI_InitGui = function(gui, order)
     gui.DisplayOrder = 1000 + order
     local applied = pcall(function() gui.OnTopOfCoreBlur = true end)
     if applied then
@@ -9809,23 +9810,23 @@ local function EterniumUI_InitGui(gui, order)
             pcall(setscriptable, gui, "OnTopOfCoreBlur", previous)
         end
     end
-    gui.Parent = EterniumUI_GuiParent()
+    gui.Parent = EterniumUI._Internal.EterniumUI_GuiParent()
     if protectgui then pcall(function() protectgui(gui) end) end
 end
 
-local function EterniumUI_Clamp(v, lo, hi) return math.clamp(v, lo, hi) end
-local function EterniumUI_ResponsiveMinimum(base, available)
+EterniumUI._Internal.EterniumUI_Clamp = function(v, lo, hi) return math.clamp(v, lo, hi) end
+EterniumUI._Internal.EterniumUI_ResponsiveMinimum = function(base, available)
     return math.min(base, available, math.max(1, available - 96))
 end
 
-local function EterniumUI_Snap(v, minimum, maximum, step)
-    v = EterniumUI_Clamp(tonumber(v) or minimum, minimum, maximum)
+EterniumUI._Internal.EterniumUI_Snap = function(v, minimum, maximum, step)
+    v = EterniumUI._Internal.EterniumUI_Clamp(tonumber(v) or minimum, minimum, maximum)
     if step <= 0 then return v end
     local snapped = minimum + math.floor((v - minimum) / step + 0.5) * step
-    return EterniumUI_Clamp(snapped, minimum, maximum)
+    return EterniumUI._Internal.EterniumUI_Clamp(snapped, minimum, maximum)
 end
 
-local function EterniumUI_NumberPrecision(number)
+EterniumUI._Internal.EterniumUI_NumberPrecision = function(number)
     local decimals, scaled = 0, math.abs(number)
     while decimals < 15 do
         local difference = math.abs(scaled - math.floor(scaled + 0.5))
@@ -9837,8 +9838,8 @@ local function EterniumUI_NumberPrecision(number)
     return decimals
 end
 
-local function EterniumUI_FormatStep(value, step)
-    local decimals = math.max(EterniumUI_NumberPrecision(step), EterniumUI_NumberPrecision(value))
+EterniumUI._Internal.EterniumUI_FormatStep = function(value, step)
+    local decimals = math.max(EterniumUI._Internal.EterniumUI_NumberPrecision(step), EterniumUI._Internal.EterniumUI_NumberPrecision(value))
     local text = string.format("%." .. decimals .. "f", value)
     if value ~= 0 and tonumber(text) == 0 then return string.format("%.15g", value) end
     return text
@@ -9854,7 +9855,7 @@ local EterniumUI_SearchAccents = {
     ["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["Ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u",
     ["ç"] = "c", ["Ç"] = "c", ["ñ"] = "n", ["Ñ"] = "n",
 }
-local function EterniumUI_SearchText(value)
+EterniumUI._Internal.EterniumUI_SearchText = function(value)
     local text = tostring(value or ""):lower()
     return (text:gsub("[\194-\244][\128-\191]*", function(c) return EterniumUI_SearchAccents[c] or c end))
 end
@@ -9864,10 +9865,10 @@ local EterniumUI_UpperAccents = {
     ["ó"] = "Ó", ["ò"] = "Ò", ["ô"] = "Ô", ["õ"] = "Õ", ["ö"] = "Ö", ["ñ"] = "Ñ",
     ["ú"] = "Ú", ["ù"] = "Ù", ["û"] = "Û", ["ü"] = "Ü",
 }
-local function EterniumUI_Upper(value)
+EterniumUI._Internal.EterniumUI_Upper = function(value)
     return (tostring(value or ""):upper():gsub("[\194-\244][\128-\191]*", function(c) return EterniumUI_UpperAccents[c] or c end))
 end
-local function EterniumUI_SetSearchText(row, title, description, originalTitle, originalDescription)
+EterniumUI._Internal.EterniumUI_SetSearchText = function(row, title, description, originalTitle, originalDescription)
     if not row then return end
     local displayTitle, displayDescription = tostring(title or ""), tostring(description or "")
     local previousTitle, previousDescription = row:GetAttribute("EterniumUI_SearchTitle"), row:GetAttribute("EterniumUI_SearchDescription")
@@ -9876,11 +9877,11 @@ local function EterniumUI_SetSearchText(row, title, description, originalTitle, 
     local text = displayTitle .. " " .. displayDescription .. " " .. EterniumUI_SearchOriginal(originalTitle) .. " " .. EterniumUI_SearchOriginal(originalDescription)
     if row:GetAttribute("EterniumUI_SearchText") == text and previousTitle == displayTitle and previousDescription == displayDescription then return end
     row:SetAttribute("EterniumUI_SearchText", text)
-    row:SetAttribute("EterniumUI_SearchFolded", EterniumUI_SearchText(text))
+    row:SetAttribute("EterniumUI_SearchFolded", EterniumUI._Internal.EterniumUI_SearchText(text))
     local refresh = EterniumUI_SearchRefresh[row]
     if refresh then refresh() end
 end
-local function EterniumUI_LayoutChild(parent, child, skipSearch)
+EterniumUI._Internal.EterniumUI_LayoutChild = function(parent, child, skipSearch)
     local order = (parent:GetAttribute("EterniumUI_LayoutOrder") or 0) + 1
     parent:SetAttribute("EterniumUI_LayoutOrder", order)
     child.LayoutOrder = order
@@ -9889,7 +9890,7 @@ local function EterniumUI_LayoutChild(parent, child, skipSearch)
     if register and not skipSearch then register(child) end
 end
 
-local function EterniumUI_Normalize(a, b)
+EterniumUI._Internal.EterniumUI_Normalize = function(a, b)
     if type(a) == "string" then
         b = type(b) == "table" and b or {}
         b.Title = b.Title or a
@@ -9899,7 +9900,7 @@ local function EterniumUI_Normalize(a, b)
 end
 
 local EterniumUI_Environment
-local function EterniumUI_TryEnvironment(candidate)
+EterniumUI._Internal.EterniumUI_TryEnvironment = function(candidate)
     if type(candidate) ~= "table" then return false end
     local ok = pcall(function()
         if type(candidate.EazyUIInstances) ~= "table" then candidate.EazyUIInstances = {} end
@@ -9908,9 +9909,9 @@ local function EterniumUI_TryEnvironment(candidate)
     if ok then EterniumUI_Environment = candidate end
     return ok
 end
-pcall(function() if type(getgenv) == "function" then EterniumUI_TryEnvironment(getgenv()) end end)
-if not EterniumUI_Environment then pcall(function() EterniumUI_TryEnvironment(shared) end) end
-if not EterniumUI_Environment then pcall(function() EterniumUI_TryEnvironment(_G) end) end
+pcall(function() if type(getgenv) == "function" then EterniumUI._Internal.EterniumUI_TryEnvironment(getgenv()) end end)
+if not EterniumUI_Environment then pcall(function() EterniumUI._Internal.EterniumUI_TryEnvironment(shared) end) end
+if not EterniumUI_Environment then pcall(function() EterniumUI._Internal.EterniumUI_TryEnvironment(_G) end) end
 EterniumUI.Compat.instances = EterniumUI_Environment ~= nil
 local EterniumUI_PreviousInstance = EterniumUI_Environment and EterniumUI_Environment.EazyUI or nil
 local EterniumUI_InstanceRegistry
@@ -9923,7 +9924,7 @@ if EterniumUI_Environment then
     end
 end
 local EterniumUI_InstancePrepared = false
-local function EterniumUI_PrepareInstance(allowMultiple)
+EterniumUI._Internal.EterniumUI_PrepareInstance = function(allowMultiple)
     if EterniumUI_InstancePrepared then return 0 end
     EterniumUI_InstancePrepared = true
     local previous = {}
@@ -9978,17 +9979,17 @@ local function EterniumUI_PrepareInstance(allowMultiple)
 end
 
 local EterniumUI_Gui = Instance.new("ScreenGui")
-EterniumUI_Gui.Name = EterniumUI_RandName("UI")
+EterniumUI_Gui.Name = EterniumUI._Internal.EterniumUI_RandName("UI")
 EterniumUI_Gui.ResetOnSpawn = false
 EterniumUI_Gui.IgnoreGuiInset = true
 EterniumUI_Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-EterniumUI_InitGui(EterniumUI_Gui, 0)
+EterniumUI._Internal.EterniumUI_InitGui(EterniumUI_Gui, 0)
 
 EterniumUI_Notify.Gui = Instance.new("ScreenGui")
-EterniumUI_Notify.Gui.Name = EterniumUI_RandName("Notify")
+EterniumUI_Notify.Gui.Name = EterniumUI._Internal.EterniumUI_RandName("Notify")
 EterniumUI_Notify.Gui.ResetOnSpawn = false
 EterniumUI_Notify.Gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-EterniumUI_InitGui(EterniumUI_Notify.Gui, 100)
+EterniumUI._Internal.EterniumUI_InitGui(EterniumUI_Notify.Gui, 100)
 
 EterniumUI_Notify.Container = Instance.new("Frame")
 EterniumUI_Notify.Container.Size = UDim2.fromOffset(EterniumUI_NOTIFY_WIDTH, 600)
@@ -10053,10 +10054,10 @@ function EterniumUI_Notify.UpdatePosition()
         EterniumUI_Notify.Layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
     end
 end
-EterniumUI_OnLocaleChange(EterniumUI_Notify.UpdatePosition)
+EterniumUI._Internal.EterniumUI_OnLocaleChange(EterniumUI_Notify.UpdatePosition)
 EterniumUI_Notify.UpdatePosition()
 
-local function EterniumUI_AddStroke(parent, color, thickness, owner, colorProvider)
+EterniumUI._Internal.EterniumUI_AddStroke = function(parent, color, thickness, owner, colorProvider)
     local s = Instance.new("UIStroke")
     s.Color = colorProvider and colorProvider() or color or EterniumUI_Theme.Border
     local fixedColor = color and color ~= EterniumUI_Theme.Border and color or nil
@@ -10078,19 +10079,19 @@ local function EterniumUI_AddStroke(parent, color, thickness, owner, colorProvid
     return s
 end
 
-local function EterniumUI_AddRadius(parent, radius, owner)
+EterniumUI._Internal.EterniumUI_AddRadius = function(parent, radius, owner)
     local c = Instance.new("UICorner")
     local themeField = radius == "Window" and "RadiusWindow" or (radius == "Theme" and "Radius" or nil)
     c.CornerRadius = UDim.new(0, themeField and EterniumUI_Theme[themeField] or radius or EterniumUI_Theme.Radius)
     c.Parent = parent
     if themeField then
-        EterniumUI_Paint(function() c.CornerRadius = UDim.new(0, EterniumUI_Theme[themeField]) end, owner or parent)
+        EterniumUI._Internal.EterniumUI_Paint(function() c.CornerRadius = UDim.new(0, EterniumUI_Theme[themeField]) end, owner or parent)
     end
     return c
 end
 
-local function EterniumUI_ApplyTransparency(t)
-    EterniumUI_GlobalTransparency = EterniumUI_Clamp(t, 0, 0.9)
+EterniumUI._Internal.EterniumUI_ApplyTransparency = function(t)
+    EterniumUI_GlobalTransparency = EterniumUI._Internal.EterniumUI_Clamp(t, 0, 0.9)
     for _, inst in ipairs(EterniumUI_TransSurf) do
         if inst.Parent then
             inst.BackgroundTransparency = EterniumUI_GlobalTransparency * (EterniumUI_TransFactors[inst] or 0.55)
@@ -10098,7 +10099,7 @@ local function EterniumUI_ApplyTransparency(t)
     end
     for _, s in ipairs(EterniumUI_StrokeSurf) do
         if s.Parent then
-            s.Transparency = EterniumUI_Clamp(0.72 + EterniumUI_GlobalTransparency * 0.1, 0, 1)
+            s.Transparency = EterniumUI._Internal.EterniumUI_Clamp(0.72 + EterniumUI_GlobalTransparency * 0.1, 0, 1)
         end
     end
     for _, window in ipairs(EterniumUI_Windows) do
@@ -10114,10 +10115,10 @@ EterniumUI_DropdownPopup.ClipsDescendants = true
 EterniumUI_DropdownPopup.Visible = false
 EterniumUI_DropdownPopup.ZIndex = 60
 EterniumUI_DropdownPopup.Parent = EterniumUI_Gui
-EterniumUI_AddStroke(EterniumUI_DropdownPopup, EterniumUI_Theme.Border)
-EterniumUI_AddRadius(EterniumUI_DropdownPopup, "Theme")
-EterniumUI_RegTrans(EterniumUI_DropdownPopup)
-EterniumUI_Paint(function()
+EterniumUI._Internal.EterniumUI_AddStroke(EterniumUI_DropdownPopup, EterniumUI_Theme.Border)
+EterniumUI._Internal.EterniumUI_AddRadius(EterniumUI_DropdownPopup, "Theme")
+EterniumUI._Internal.EterniumUI_RegTrans(EterniumUI_DropdownPopup)
+EterniumUI._Internal.EterniumUI_Paint(function()
     EterniumUI_DropdownPopup.BackgroundColor3 = EterniumUI_Theme.Background
 end)
 
@@ -10177,17 +10178,17 @@ function EterniumUI_DropdownTransition.RestoreBar()
     EterniumUI_DropdownList.ScrollBarThickness = state.thickness
     EterniumUI_DropdownList.ScrollBarImageTransparency = state.transparency
 end
-EterniumUI_Paint(function()
+EterniumUI._Internal.EterniumUI_Paint(function()
     EterniumUI_DropdownList.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover
     if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.refreshTheme then EterniumUI_DropdownCurrent.refreshTheme() end
 end, EterniumUI_DropdownPopup)
-EterniumUI_OnLocaleChange(function()
+EterniumUI._Internal.EterniumUI_OnLocaleChange(function()
     local search = EterniumUI_DropdownList:FindFirstChild("EterniumUI_DropdownSearch")
     if search then search.PlaceholderText = EterniumUI_Locale.Search end
     if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.refreshOptions then EterniumUI_DropdownCurrent.refreshOptions() end
 end)
 
-local function EterniumUI_CloseDropdown(immediate)
+EterniumUI._Internal.EterniumUI_CloseDropdown = function(immediate)
     local prev = EterniumUI_DropdownCurrent
     if not prev and not immediate then return end
     EterniumUI_DropdownCurrent = nil
@@ -10201,7 +10202,7 @@ local function EterniumUI_CloseDropdown(immediate)
         local focused = UserInputService:GetFocusedTextBox()
         if focused and focused:IsDescendantOf(EterniumUI_DropdownPopup) then focused:ReleaseFocus() end
         if prev.sign and prev.sign.Parent then
-            EterniumUI_Animate(prev.sign, EterniumUI_Ease.Med, { Rotation = 0 }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(prev.sign, EterniumUI_Ease.Med, { Rotation = 0 }):Play()
         end
     end
     if immediate then
@@ -10210,7 +10211,7 @@ local function EterniumUI_CloseDropdown(immediate)
         return
     end
     local w = EterniumUI_DropdownPopup.Size.X.Offset
-    local tween = EterniumUI_Animate(EterniumUI_DropdownPopup, TweenInfo.new(0.15, Enum.EasingStyle.Quint), { Size = UDim2.fromOffset(w, 0) })
+    local tween = EterniumUI._Internal.EterniumUI_Animate(EterniumUI_DropdownPopup, TweenInfo.new(0.15, Enum.EasingStyle.Quint), { Size = UDim2.fromOffset(w, 0) })
     EterniumUI_DropdownTransition.Tween = tween
     tween.Completed:Connect(function(state)
         if state == Enum.PlaybackState.Completed and not EterniumUI_Destroyed and version == EterniumUI_DropdownTransition.Version and not EterniumUI_DropdownCurrent then
@@ -10222,15 +10223,15 @@ local function EterniumUI_CloseDropdown(immediate)
     tween:Play()
 end
 
-local function EterniumUI_OpenDropdown(entry)
+EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
     if not entry or not entry.trigger or not entry.trigger.Parent then return end
     if EterniumUI_DropdownCurrent == entry then
-        EterniumUI_CloseDropdown()
+        EterniumUI._Internal.EterniumUI_CloseDropdown()
         return
     end
     if EterniumUI_DropdownCurrent then
         if EterniumUI_DropdownCurrent.sign and EterniumUI_DropdownCurrent.sign.Parent then
-            EterniumUI_Animate(EterniumUI_DropdownCurrent.sign, EterniumUI_Ease.Med, { Rotation = 0 }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(EterniumUI_DropdownCurrent.sign, EterniumUI_Ease.Med, { Rotation = 0 }):Play()
         end
         EterniumUI_DropdownCurrent.refreshOptions, EterniumUI_DropdownCurrent.refreshTheme = nil, nil
     end
@@ -10250,12 +10251,12 @@ local function EterniumUI_OpenDropdown(entry)
     local virtualFilteredValues = {}
     local virtualRefreshRows
     local function filterOptions()
-        local q = searchBox and EterniumUI_SearchText(searchBox.Text) or ""
+        local q = searchBox and EterniumUI._Internal.EterniumUI_SearchText(searchBox.Text) or ""
         if entry.virtualized then
             table.clear(virtualFilteredValues)
             for _, value in ipairs(values) do
                 local display = entry.getDisplay(value)
-                local folded = EterniumUI_SearchText(EterniumUI_SearchOriginal(value) .. " " .. display)
+                local folded = EterniumUI._Internal.EterniumUI_SearchText(EterniumUI._Internal.EterniumUI_SearchOriginal(value) .. " " .. display)
                 if q == "" or folded:find(q, 1, true) then
                     table.insert(virtualFilteredValues, value)
                 end
@@ -10271,7 +10272,7 @@ local function EterniumUI_OpenDropdown(entry)
                 local display = data.btn.Text
                 if not data.folded or data.foldedDisplay ~= display then
                     data.foldedDisplay = display
-                    data.folded = EterniumUI_SearchText(EterniumUI_SearchOriginal(data.name) .. " " .. display)
+                    data.folded = EterniumUI._Internal.EterniumUI_SearchText(EterniumUI._Internal.EterniumUI_SearchOriginal(data.name) .. " " .. display)
                 end
                 visible = data.folded:find(q, 1, true) ~= nil
             end
@@ -10392,28 +10393,28 @@ local function EterniumUI_OpenDropdown(entry)
             selectedDot.Visible = false
             selectedDot.ZIndex = 62
             selectedDot.Parent = op
-            EterniumUI_AddRadius(selectedDot, px(3))
+            EterniumUI._Internal.EterniumUI_AddRadius(selectedDot, px(3))
             local data = { btn = op, label = optionLabel, value = nil, name = "", indicator = selectedDot }
             table.insert(optionButtons, data)
             op.MouseEnter:Connect(function()
                 if data.value == nil then return end
-                EterniumUI_Animate(op, TweenInfo.new(0.1), { BackgroundTransparency = 0, BackgroundColor3 = EterniumUI_Theme.CardHover }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { BackgroundTransparency = 0, BackgroundColor3 = EterniumUI_Theme.CardHover }):Play()
                 if not isSelected(data.value) then
-                    EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
-                    EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
                 end
             end)
             op.MouseLeave:Connect(function()
                 local color = data.value ~= nil and isSelected(data.value) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text
-                EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = color, BackgroundTransparency = 1 }):Play()
-                EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = color }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = color, BackgroundTransparency = 1 }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = color }):Play()
             end)
             op.Activated:Connect(function()
                 local value = data.value
                 if value == nil then return end
                 entry.pick(value)
                 if not entry.multi then
-                    EterniumUI_CloseDropdown()
+                    EterniumUI._Internal.EterniumUI_CloseDropdown()
                 elseif entry.refreshTheme then
                     entry.refreshTheme()
                 end
@@ -10526,24 +10527,24 @@ local function EterniumUI_OpenDropdown(entry)
         selectedDot.Visible = isSelected(v)
         selectedDot.ZIndex = 62
         selectedDot.Parent = op
-        EterniumUI_AddRadius(selectedDot, px(3))
+        EterniumUI._Internal.EterniumUI_AddRadius(selectedDot, px(3))
         table.insert(optionButtons, { btn = op, label = optionLabel, image = optionImage, name = tostring(v), value = v, indicator = selectedDot })
         op.MouseEnter:Connect(function()
-            EterniumUI_Animate(op, TweenInfo.new(0.1), { BackgroundTransparency = 0, BackgroundColor3 = EterniumUI_Theme.CardHover }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { BackgroundTransparency = 0, BackgroundColor3 = EterniumUI_Theme.CardHover }):Play()
             if not isSelected(v) then
-                EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
-                EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = EterniumUI_Theme.Text }):Play()
             end
         end)
         op.MouseLeave:Connect(function()
             local color = isSelected(v) and EterniumUI_Theme.Accent or EterniumUI_Theme.Text
-            EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = color, BackgroundTransparency = 1 }):Play()
-            EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = color }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(op, TweenInfo.new(0.1), { TextColor3 = color, BackgroundTransparency = 1 }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(optionLabel, TweenInfo.new(0.1), { TextColor3 = color }):Play()
         end)
         op.Activated:Connect(function()
             entry.pick(v)
             if not entry.multi then
-                EterniumUI_CloseDropdown()
+                EterniumUI._Internal.EterniumUI_CloseDropdown()
             else
                 if entry.refreshTheme then entry.refreshTheme() end
             end
@@ -10564,17 +10565,17 @@ local function EterniumUI_OpenDropdown(entry)
     if y + popH > winY + winSize.Y - px(6) then
         y = trigPos.Y - guiPos.Y - popH - px(4)
     end
-    x = EterniumUI_Clamp(x, winX + px(6), winX + winSize.X - popW - px(6))
-    y = EterniumUI_Clamp(y, winY + px(6), winY + winSize.Y - popH - px(6))
+    x = EterniumUI._Internal.EterniumUI_Clamp(x, winX + px(6), winX + winSize.X - popW - px(6))
+    y = EterniumUI._Internal.EterniumUI_Clamp(y, winY + px(6), winY + winSize.Y - popH - px(6))
     EterniumUI_DropdownList.CanvasPosition = Vector2.new(0, 0)
     EterniumUI_DropdownPopup.Position = UDim2.fromOffset(x, y)
     EterniumUI_DropdownList.Visible = true
     EterniumUI_DropdownPopup.Visible = true
     EterniumUI_DropdownPopup.Size = UDim2.fromOffset(popW, 0)
     if entry.sign then
-        EterniumUI_Animate(entry.sign, EterniumUI_Ease.Med, { Rotation = 180 }):Play()
+        EterniumUI._Internal.EterniumUI_Animate(entry.sign, EterniumUI_Ease.Med, { Rotation = 180 }):Play()
     end
-    local tween = EterniumUI_Animate(EterniumUI_DropdownPopup, EterniumUI_Ease.Med, { Size = UDim2.fromOffset(popW, popH) })
+    local tween = EterniumUI._Internal.EterniumUI_Animate(EterniumUI_DropdownPopup, EterniumUI_Ease.Med, { Size = UDim2.fromOffset(popW, popH) })
     EterniumUI_DropdownTransition.Tween = tween
     tween.Completed:Connect(function(state)
         if EterniumUI_DropdownTransition.Tween == tween then
@@ -10587,16 +10588,16 @@ local function EterniumUI_OpenDropdown(entry)
     tween:Play()
 end
 
-EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
+EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
     if not EterniumUI_DropdownCurrent then return end
     if input.KeyCode == Enum.KeyCode.Escape then
-        EterniumUI_CloseDropdown()
+        EterniumUI._Internal.EterniumUI_CloseDropdown()
         return
     end
     if EterniumUI_DropdownCurrent and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
         local current = EterniumUI_DropdownCurrent
         if not current.trigger or not current.trigger.Parent then
-            EterniumUI_CloseDropdown(true)
+            EterniumUI._Internal.EterniumUI_CloseDropdown(true)
             return
         end
         local pos = input.Position
@@ -10607,12 +10608,12 @@ EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
         local trigSize = current.trigger.AbsoluteSize
         local inTrig = pos.X >= trigPos.X and pos.X <= trigPos.X + trigSize.X and pos.Y >= trigPos.Y and pos.Y <= trigPos.Y + trigSize.Y
         if not inPopup and not inTrig then
-            EterniumUI_CloseDropdown()
+            EterniumUI._Internal.EterniumUI_CloseDropdown()
         end
     end
 end)
 
-local function EterniumUI_ViewportUsable()
+EterniumUI._Internal.EterniumUI_ViewportUsable = function()
     local vp = Vector2.new(1280, 720)
     pcall(function() vp = workspace.CurrentCamera.ViewportSize end)
     local inset, bottom = Vector2.new(0, 0), Vector2.new(0, 0)
@@ -10623,28 +10624,28 @@ local function EterniumUI_ViewportUsable()
     return Vector2.new(math.max(1, vp.X - inset.X - bottom.X), math.max(1, vp.Y - inset.Y - bottom.Y)), inset, bottom
 end
 
-local function EterniumUI_MobileViewport(usable)
+EterniumUI._Internal.EterniumUI_MobileViewport = function(usable)
     return UserInputService.TouchEnabled and (not UserInputService.MouseEnabled or math.min(usable.X, usable.Y) <= 600)
 end
 
-local function EterniumUI_AutoViewportScale(usable)
-    if EterniumUI_MobileViewport(usable) or (math.min(usable.X, usable.Y) <= 420 and math.max(usable.X, usable.Y) <= 900) then return 0.85 end
+EterniumUI._Internal.EterniumUI_AutoViewportScale = function(usable)
+    if EterniumUI._Internal.EterniumUI_MobileViewport(usable) or (math.min(usable.X, usable.Y) <= 420 and math.max(usable.X, usable.Y) <= 900) then return 0.85 end
     return 1
 end
 
-local function EterniumUI_ViewportMargin(usable, frame)
-    if EterniumUI_AutoViewportScale(usable) >= 1 then return 24 end
+EterniumUI._Internal.EterniumUI_ViewportMargin = function(usable, frame)
+    if EterniumUI._Internal.EterniumUI_AutoViewportScale(usable) >= 1 then return 24 end
     local padding = frame and math.max(0, tonumber(frame:GetAttribute("EterniumUI_ViewportPadding")) or 0) or 0
     local limit = math.max(8, math.min(usable.X, usable.Y) - 1)
     return math.min(math.max(24, padding * 2), limit)
 end
 
-local function EterniumUI_BaseLogicalSize(baseSize, autoScale)
+EterniumUI._Internal.EterniumUI_BaseLogicalSize = function(baseSize, autoScale)
     local widthFactor = autoScale < 1 and 0.95 or 1
     return Vector2.new(baseSize.X * widthFactor / autoScale, baseSize.Y / autoScale)
 end
 
-local function EterniumUI_RebaseDesiredSize(frame, autoScale, fallbackSize)
+EterniumUI._Internal.EterniumUI_RebaseDesiredSize = function(frame, autoScale, fallbackSize)
     local previous = tonumber(frame:GetAttribute("EterniumUI_AutoScaleFactor"))
     if previous and previous > 0 and previous ~= autoScale and frame:GetAttribute("EterniumUI_UserResized") then
         local ratio = previous / autoScale
@@ -10656,14 +10657,14 @@ local function EterniumUI_RebaseDesiredSize(frame, autoScale, fallbackSize)
     frame:SetAttribute("EterniumUI_AutoScaleFactor", autoScale)
 end
 
-local function EterniumUI_ApplyResponsiveScale(frame, baseSize)
-    local usable, inset, bottom = EterniumUI_ViewportUsable()
-    local margin = EterniumUI_ViewportMargin(usable, frame)
-    local autoScale = EterniumUI_AutoViewportScale(usable)
-    EterniumUI_RebaseDesiredSize(frame, autoScale, frame.Size)
+EterniumUI._Internal.EterniumUI_ApplyResponsiveScale = function(frame, baseSize)
+    local usable, inset, bottom = EterniumUI._Internal.EterniumUI_ViewportUsable()
+    local margin = EterniumUI._Internal.EterniumUI_ViewportMargin(usable, frame)
+    local autoScale = EterniumUI._Internal.EterniumUI_AutoViewportScale(usable)
+    EterniumUI._Internal.EterniumUI_RebaseDesiredSize(frame, autoScale, frame.Size)
     local scale = math.clamp(tonumber(frame:GetAttribute("EterniumUI_UserScale")) or 1, 0.8, 1.2) * autoScale
     local maxW, maxH = math.max(1, (usable.X - margin) / scale), math.max(1, (usable.Y - margin) / scale)
-    local base = EterniumUI_BaseLogicalSize(baseSize, autoScale)
+    local base = EterniumUI._Internal.EterniumUI_BaseLogicalSize(baseSize, autoScale)
     local desiredW = frame:GetAttribute("EterniumUI_UserResized") and (frame:GetAttribute("EterniumUI_DesiredWidth") or frame.Size.X.Offset) or base.X
     local desiredH = frame:GetAttribute("EterniumUI_UserResized") and (frame:GetAttribute("EterniumUI_DesiredHeight") or frame.Size.Y.Offset) or base.Y
     frame.Size = UDim2.fromOffset(math.min(math.max(1, desiredW), maxW), math.min(math.max(1, desiredH), maxH))
@@ -10837,7 +10838,7 @@ function EterniumUI_Canvas.CreateManager(frame, window)
         if not snapshot or snapshot.cancelled then return end
         observed[snapshot] = entry
         if beganConnection then return end
-        beganConnection = EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input)
+        beganConnection = EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input)
             local kind, key = input.UserInputType, input.KeyCode
             if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
                 cancelFromInput(input, false)
@@ -10847,7 +10848,7 @@ function EterniumUI_Canvas.CreateManager(frame, window)
                 cancelFromInput(input, true)
             end
         end)
-        changedConnection = EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(input)
+        changedConnection = EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(input)
             if input.UserInputType == Enum.UserInputType.MouseWheel or input.UserInputType == Enum.UserInputType.Touch then
                 cancelFromInput(input, false)
             end
@@ -11026,7 +11027,7 @@ function EterniumUI_Canvas.CreateManager(frame, window)
     return manager
 end
 
-local function EterniumUI_ViewportLimits(frame)
+EterniumUI._Internal.EterniumUI_ViewportLimits = function(frame)
     local origin, screenSize = EterniumUI_Gui.AbsolutePosition, EterniumUI_Gui.AbsoluteSize
     if screenSize.X <= 1 or screenSize.Y <= 1 then
         local ok, area = pcall(function() return GuiService:GetInsetArea(Enum.ScreenInsets.DeviceSafeInsets) end)
@@ -11034,7 +11035,7 @@ local function EterniumUI_ViewportLimits(frame)
             origin = area.Min
             screenSize = area.Max - area.Min
         else
-            local usable, inset, bottom = EterniumUI_ViewportUsable()
+            local usable, inset, bottom = EterniumUI._Internal.EterniumUI_ViewportUsable()
             origin = Vector2.new(-inset.X, -inset.Y)
             screenSize = Vector2.new(usable.X + inset.X + bottom.X, usable.Y + inset.Y + bottom.Y)
         end
@@ -11048,8 +11049,8 @@ local function EterniumUI_ViewportLimits(frame)
     return minX, maxX, minY, maxY
 end
 
-local function EterniumUI_ClampToViewport(frame)
-    local minX, maxX, minY, maxY = EterniumUI_ViewportLimits(frame)
+EterniumUI._Internal.EterniumUI_ClampToViewport = function(frame)
+    local minX, maxX, minY, maxY = EterniumUI._Internal.EterniumUI_ViewportLimits(frame)
     local abs = frame.AbsolutePosition
     local dx = math.clamp(abs.X, minX, maxX) - abs.X
     local dy = math.clamp(abs.Y, minY, maxY) - abs.Y
@@ -11059,7 +11060,7 @@ local function EterniumUI_ClampToViewport(frame)
     end
 end
 
-local function EterniumUI_CleanupTransientGui(gui)
+EterniumUI._Internal.EterniumUI_CleanupTransientGui = function(gui)
     local data = EterniumUI_TransientGuis[gui]
     if not data then return end
     EterniumUI_TransientGuis[gui] = nil
@@ -11070,7 +11071,7 @@ local function EterniumUI_CleanupTransientGui(gui)
     end
     local painterOwners = gui:GetDescendants()
     table.insert(painterOwners, gui)
-    EterniumUI_ClearPaintersFor(painterOwners)
+    EterniumUI._Internal.EterniumUI_ClearPaintersFor(painterOwners)
     for i = #EterniumUI_TransSurf, 1, -1 do
         local inst = EterniumUI_TransSurf[i]
         if inst:IsDescendantOf(gui) then EterniumUI_TransFactors[inst] = nil; table.remove(EterniumUI_TransSurf, i) end
@@ -11079,26 +11080,26 @@ local function EterniumUI_CleanupTransientGui(gui)
         if EterniumUI_StrokeSurf[i]:IsDescendantOf(gui) then table.remove(EterniumUI_StrokeSurf, i) end
     end
 end
-local function EterniumUI_CloseTransientGui(gui)
-    EterniumUI_CleanupTransientGui(gui)
+EterniumUI._Internal.EterniumUI_CloseTransientGui = function(gui)
+    EterniumUI._Internal.EterniumUI_CleanupTransientGui(gui)
     gui:Destroy()
 end
-local function EterniumUI_TrackTransientGui(gui, card, width, height)
+EterniumUI._Internal.EterniumUI_TrackTransientGui = function(gui, card, width, height)
     local data = {}
     EterniumUI_TransientGuis[gui] = data
     local scaler = Instance.new("UIScale")
     scaler.Name = "EterniumUI_DialogScale"
     scaler.Parent = card
     local function update()
-        local usable = EterniumUI_ViewportUsable()
+        local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
         scaler.Scale = math.min(1, math.max(0.1, (usable.X - 24) / width), math.max(0.1, (usable.Y - 24) / height))
     end
     update()
-    pcall(function() data.connection = EterniumUI_ConnectGlobal(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), update) end)
-    gui.Destroying:Connect(function() EterniumUI_CleanupTransientGui(gui) end)
+    pcall(function() data.connection = EterniumUI._Internal.EterniumUI_ConnectGlobal(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"), update) end)
+    gui.Destroying:Connect(function() EterniumUI._Internal.EterniumUI_CleanupTransientGui(gui) end)
 end
 
-local function EterniumUI_TopResizeDirection(frame, input)
+EterniumUI._Internal.EterniumUI_TopResizeDirection = function(frame, input)
     if frame:GetAttribute("EterniumUI_ShrinkBusy") then return nil end
     local rightMouse = input.UserInputType == Enum.UserInputType.MouseButton2
     local altMouse = input.UserInputType == Enum.UserInputType.MouseButton1 and
@@ -11114,13 +11115,13 @@ local function EterniumUI_TopResizeDirection(frame, input)
     return nil
 end
 
-local function EterniumUI_SamePointer(started, ended)
+EterniumUI._Internal.EterniumUI_SamePointer = function(started, ended)
     return started and (started == ended or
         ((started.UserInputType == Enum.UserInputType.MouseButton1 or started.UserInputType == Enum.UserInputType.MouseButton2) and
             ended.UserInputType == started.UserInputType))
 end
 
-local function EterniumUI_OverTitleControl(input, controls)
+EterniumUI._Internal.EterniumUI_OverTitleControl = function(input, controls)
     if not input.Position then return false end
     for _, control in ipairs(controls) do
         if control.Visible then
@@ -11132,7 +11133,7 @@ local function EterniumUI_OverTitleControl(input, controls)
     return false
 end
 
-local function EterniumUI_MakeDraggable(frame, handle, interaction, controls)
+EterniumUI._Internal.EterniumUI_MakeDraggable = function(frame, handle, interaction, controls)
     handle.Active = true
     local dragging, start, startPos, startAbsolute, dragInput = false, nil, nil, nil, nil
     local function finish()
@@ -11142,26 +11143,26 @@ local function EterniumUI_MakeDraggable(frame, handle, interaction, controls)
         if interaction.input == finished then interaction.mode, interaction.input, interaction.cancel = nil, nil, nil end
     end
     local function stop(i)
-        if dragging and EterniumUI_SamePointer(dragInput, i) then finish() end
+        if dragging and EterniumUI._Internal.EterniumUI_SamePointer(dragInput, i) then finish() end
     end
     handle.InputBegan:Connect(function(i)
-        if dragging or interaction.mode or EterniumUI_OverTitleControl(i, controls) or EterniumUI_TopResizeDirection(frame, i) then return end
+        if dragging or interaction.mode or EterniumUI._Internal.EterniumUI_OverTitleControl(i, controls) or EterniumUI._Internal.EterniumUI_TopResizeDirection(frame, i) then return end
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dragging, dragInput = true, i
             interaction.mode, interaction.input, interaction.cancel = "drag", i, finish
             start, startPos, startAbsolute = i.Position, frame.Position, frame.AbsolutePosition
             frame:SetAttribute("EterniumUI_Moved", true)
-            EterniumUI_CloseDropdown()
+            EterniumUI._Internal.EterniumUI_CloseDropdown()
         end
     end)
     handle.InputEnded:Connect(stop)
-    EterniumUI_ConnectGlobal(UserInputService.InputEnded, stop)
-    EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(i)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputEnded, stop)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(i)
         if not dragging or not frame.Parent then return end
         if (dragInput.UserInputType == Enum.UserInputType.Touch and i == dragInput) or
            (dragInput.UserInputType == Enum.UserInputType.MouseButton1 and i.UserInputType == Enum.UserInputType.MouseMovement) then
             local d = i.Position - start
-            local minX, maxX, minY, maxY = EterniumUI_ViewportLimits(frame)
+            local minX, maxX, minY, maxY = EterniumUI._Internal.EterniumUI_ViewportLimits(frame)
             local x = math.clamp(startAbsolute.X + d.X, minX, maxX) - startAbsolute.X
             local y = math.clamp(startAbsolute.Y + d.Y, minY, maxY) - startAbsolute.Y
             frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + x, startPos.Y.Scale, startPos.Y.Offset + y)
@@ -11177,17 +11178,17 @@ local EterniumUI_RESIZE_DEFS = {
     { id = "SE", pos = UDim2.new(1, -28, 1, -24),size = UDim2.fromOffset(24, 24) },
 }
 
-local function EterniumUI_MakeResizable(frame, titlebar, interaction, controls, baseSize)
+EterniumUI._Internal.EterniumUI_MakeResizable = function(frame, titlebar, interaction, controls, baseSize)
     local resizing, direction, startInput, startPoint, startSize, startPos, startAnchor = false, nil, nil, nil, nil, nil, nil
     local function finish()
         if not resizing then return end
         local finished = startInput
         resizing, direction, startInput = false, nil, nil
         if interaction.input == finished then interaction.mode, interaction.input, interaction.cancel = nil, nil, nil end
-        if frame.Parent then EterniumUI_ClampToViewport(frame) end
+        if frame.Parent then EterniumUI._Internal.EterniumUI_ClampToViewport(frame) end
     end
     local function stop(i)
-        if resizing and EterniumUI_SamePointer(startInput, i) then finish() end
+        if resizing and EterniumUI._Internal.EterniumUI_SamePointer(startInput, i) then finish() end
     end
     local function begin(i, dir, allowRight)
         if resizing or interaction.mode or frame:GetAttribute("EterniumUI_ShrinkBusy") then return end
@@ -11199,13 +11200,13 @@ local function EterniumUI_MakeResizable(frame, titlebar, interaction, controls, 
         startSize = Vector2.new(frame.Size.X.Offset, frame.Size.Y.Offset)
         startPos, startAnchor = frame.Position, frame.AnchorPoint
         if not frame:GetAttribute("EterniumUI_UserResized") then
-            local base = EterniumUI_BaseLogicalSize(baseSize, tonumber(frame:GetAttribute("EterniumUI_AutoScaleFactor")) or 1)
+            local base = EterniumUI._Internal.EterniumUI_BaseLogicalSize(baseSize, tonumber(frame:GetAttribute("EterniumUI_AutoScaleFactor")) or 1)
             frame:SetAttribute("EterniumUI_DesiredWidth", base.X)
             frame:SetAttribute("EterniumUI_DesiredHeight", base.Y)
         end
         frame:SetAttribute("EterniumUI_UserResized", true)
         frame:SetAttribute("EterniumUI_Moved", true)
-        EterniumUI_CloseDropdown()
+        EterniumUI._Internal.EterniumUI_CloseDropdown()
     end
     for _, def in ipairs(EterniumUI_RESIZE_DEFS) do
         local h = Instance.new("Frame")
@@ -11219,28 +11220,28 @@ local function EterniumUI_MakeResizable(frame, titlebar, interaction, controls, 
         h.InputEnded:Connect(stop)
     end
     titlebar.InputBegan:Connect(function(i)
-        if EterniumUI_OverTitleControl(i, controls) then return end
-        local direction = EterniumUI_TopResizeDirection(frame, i)
+        if EterniumUI._Internal.EterniumUI_OverTitleControl(i, controls) then return end
+        local direction = EterniumUI._Internal.EterniumUI_TopResizeDirection(frame, i)
         if direction then begin(i, direction, true) end
     end)
-    EterniumUI_ConnectGlobal(UserInputService.InputEnded, stop)
-    EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(i)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputEnded, stop)
+    EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(i)
         if not resizing or not frame.Parent then return end
         if frame:GetAttribute("EterniumUI_ShrinkBusy") then finish(); return end
         if not ((startInput.UserInputType == Enum.UserInputType.Touch and i == startInput) or
                 ((startInput.UserInputType == Enum.UserInputType.MouseButton1 or startInput.UserInputType == Enum.UserInputType.MouseButton2) and
                  i.UserInputType == Enum.UserInputType.MouseMovement)) then return end
-        local usable = EterniumUI_ViewportUsable()
+        local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
         local scale = frame:GetAttribute("EterniumUI_Scale") or 1
-        local margin = EterniumUI_AutoViewportScale(usable) < 1 and EterniumUI_ViewportMargin(usable, frame) or 8
+        local margin = EterniumUI._Internal.EterniumUI_AutoViewportScale(usable) < 1 and EterniumUI._Internal.EterniumUI_ViewportMargin(usable, frame) or 8
         local maxW, maxH = math.max(1, (usable.X - margin) / scale), math.max(1, (usable.Y - margin) / scale)
-        local minW, minH = EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.X, maxW), EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.Y, maxH)
+        local minW, minH = EterniumUI._Internal.EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.X, maxW), EterniumUI._Internal.EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.Y, maxH)
         local d = i.Position - startPoint
         local w, hgt, dx, dy = startSize.X, startSize.Y, 0, 0
-        if direction:find("E") then w = EterniumUI_Clamp(startSize.X + d.X / scale, minW, maxW); dx = (w - startSize.X) * scale * startAnchor.X end
-        if direction:find("W") then w = EterniumUI_Clamp(startSize.X - d.X / scale, minW, maxW); dx = -(w - startSize.X) * scale * (1 - startAnchor.X) end
-        if direction:find("S") then hgt = EterniumUI_Clamp(startSize.Y + d.Y / scale, minH, maxH); dy = (hgt - startSize.Y) * scale * startAnchor.Y end
-        if direction:find("N") then hgt = EterniumUI_Clamp(startSize.Y - d.Y / scale, minH, maxH); dy = -(hgt - startSize.Y) * scale * (1 - startAnchor.Y) end
+        if direction:find("E") then w = EterniumUI._Internal.EterniumUI_Clamp(startSize.X + d.X / scale, minW, maxW); dx = (w - startSize.X) * scale * startAnchor.X end
+        if direction:find("W") then w = EterniumUI._Internal.EterniumUI_Clamp(startSize.X - d.X / scale, minW, maxW); dx = -(w - startSize.X) * scale * (1 - startAnchor.X) end
+        if direction:find("S") then hgt = EterniumUI._Internal.EterniumUI_Clamp(startSize.Y + d.Y / scale, minH, maxH); dy = (hgt - startSize.Y) * scale * startAnchor.Y end
+        if direction:find("N") then hgt = EterniumUI._Internal.EterniumUI_Clamp(startSize.Y - d.Y / scale, minH, maxH); dy = -(hgt - startSize.Y) * scale * (1 - startAnchor.Y) end
         if direction:find("E") or direction:find("W") then frame:SetAttribute("EterniumUI_DesiredWidth", w) end
         if direction:find("S") or direction:find("N") then frame:SetAttribute("EterniumUI_DesiredHeight", hgt) end
         frame.Size = UDim2.fromOffset(w, hgt)
@@ -11248,15 +11249,15 @@ local function EterniumUI_MakeResizable(frame, titlebar, interaction, controls, 
     end)
 end
 
-local function EterniumUI_NewRow(page, height, element, useHitbox)
+EterniumUI._Internal.EterniumUI_NewRow = function(page, height, element, useHitbox)
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, 0, 0, height)
     row.BackgroundColor3 = EterniumUI_Theme.CardHover
     row.BackgroundTransparency = 1
     row.BorderSizePixel = 0
     row.ClipsDescendants = true
-    EterniumUI_LayoutChild(page, row)
-    EterniumUI_AddRadius(row, "Theme")
+    EterniumUI._Internal.EterniumUI_LayoutChild(page, row)
+    EterniumUI._Internal.EterniumUI_AddRadius(row, "Theme")
     local divider = Instance.new("ImageLabel")
     divider.Name = "EterniumUI_RowDivider"
     divider.Position = UDim2.new(0, EterniumUI_Visual.RowInset, 1, -1)
@@ -11287,7 +11288,7 @@ local function EterniumUI_NewRow(page, height, element, useHitbox)
     local function setHover(value)
         hovering = value and not (element and element.Disabled)
         if hoverTween then pcall(function() hoverTween:Cancel() end) end
-        hoverTween = EterniumUI_Animate(row, EterniumUI_Ease.Fast, { BackgroundTransparency = hovering and (0.65 + EterniumUI_GlobalTransparency * 0.2) or 1 })
+        hoverTween = EterniumUI._Internal.EterniumUI_Animate(row, EterniumUI_Ease.Fast, { BackgroundTransparency = hovering and (0.65 + EterniumUI_GlobalTransparency * 0.2) or 1 })
         hoverTween:Play()
     end
     if element then
@@ -11297,25 +11298,25 @@ local function EterniumUI_NewRow(page, height, element, useHitbox)
             row.BackgroundTransparency = 1
         end
     end
-    EterniumUI_Paint(function()
+    EterniumUI._Internal.EterniumUI_Paint(function()
         if hoverTween then pcall(function() hoverTween:Cancel() end); hoverTween = nil end
         row.BackgroundColor3 = EterniumUI_Theme.CardHover
         row.BackgroundTransparency = hovering and not (element and element.Disabled) and (0.65 + EterniumUI_GlobalTransparency * 0.2) or 1
         divider.BackgroundColor3 = EterniumUI_Theme.Border
     end, element)
-    EterniumUI_Connect(hoverTarget, hoverTarget.MouseEnter, function() setHover(true) end)
-    EterniumUI_Connect(hoverTarget, hoverTarget.MouseLeave, function() setHover(false) end)
+    EterniumUI._Internal.EterniumUI_Connect(hoverTarget, hoverTarget.MouseEnter, function() setHover(true) end)
+    EterniumUI._Internal.EterniumUI_Connect(hoverTarget, hoverTarget.MouseLeave, function() setHover(false) end)
     return row, hitbox
 end
 
-local function EterniumUI_RowTitle(row, text, desc, rightPad, element)
+EterniumUI._Internal.EterniumUI_RowTitle = function(row, text, desc, rightPad, element)
     local pad = rightPad or 130
     local hasDescription = desc and desc ~= ""
     local l = Instance.new("TextLabel")
     l.Position = UDim2.fromOffset(EterniumUI_Visual.RowInset, hasDescription and 9 or 0)
     l.Size = hasDescription and UDim2.new(1, -pad, 0, 16) or UDim2.new(1, -pad, 1, 0)
     l.BackgroundTransparency = 1
-    l.Text = EterniumUI_TranslateText(text)
+    l.Text = EterniumUI._Internal.EterniumUI_TranslateText(text)
     l.Font = EterniumUI_Brand.FontMedium
     l.TextSize = EterniumUI_Visual.ControlText
     l.TextColor3 = EterniumUI_Theme.Text
@@ -11323,7 +11324,7 @@ local function EterniumUI_RowTitle(row, text, desc, rightPad, element)
     l.TextTruncate = Enum.TextTruncate.AtEnd
     l.Parent = row
     if element then element._titleLabel = l end
-    EterniumUI_Paint(function() l.TextColor3 = EterniumUI_Theme.Text end, element)
+    EterniumUI._Internal.EterniumUI_Paint(function() l.TextColor3 = EterniumUI_Theme.Text end, element)
     local descriptionLabel
     if hasDescription then
         local d = Instance.new("TextLabel")
@@ -11331,7 +11332,7 @@ local function EterniumUI_RowTitle(row, text, desc, rightPad, element)
         d.Position = UDim2.fromOffset(EterniumUI_Visual.RowInset, 27)
         d.Size = UDim2.new(1, -pad, 0, 14)
         d.BackgroundTransparency = 1
-        d.Text = EterniumUI_TranslateText(desc)
+        d.Text = EterniumUI._Internal.EterniumUI_TranslateText(desc)
         d.Font = EterniumUI_Brand.FontBody
         d.TextSize = EterniumUI_Visual.DetailText
         d.TextColor3 = EterniumUI_Theme.TextDim
@@ -11339,17 +11340,17 @@ local function EterniumUI_RowTitle(row, text, desc, rightPad, element)
         d.TextTruncate = Enum.TextTruncate.AtEnd
         d.Parent = row
         if element then element._descriptionLabel = d end
-        EterniumUI_Paint(function() d.TextColor3 = EterniumUI_Theme.TextDim end, element)
+        EterniumUI._Internal.EterniumUI_Paint(function() d.TextColor3 = EterniumUI_Theme.TextDim end, element)
     end
     local function updateSearch()
-        EterniumUI_SetSearchText(row, l.Text, descriptionLabel and descriptionLabel.Text or "", text, desc)
+        EterniumUI._Internal.EterniumUI_SetSearchText(row, l.Text, descriptionLabel and descriptionLabel.Text or "", text, desc)
     end
-    EterniumUI_BindText(l, "Text", text, row, updateSearch)
-    if descriptionLabel then EterniumUI_BindText(descriptionLabel, "Text", desc, row, updateSearch) end
+    EterniumUI._Internal.EterniumUI_BindText(l, "Text", text, row, updateSearch)
+    if descriptionLabel then EterniumUI._Internal.EterniumUI_BindText(descriptionLabel, "Text", desc, row, updateSearch) end
     return l, descriptionLabel
 end
 
-local function EterniumUI_InstallDisabled(element, row, options, render)
+EterniumUI._Internal.EterniumUI_InstallDisabled = function(element, row, options, render)
     local initial = options.Disabled == true or options.Enabled == false
     function element:SetDisabled(disabled)
         if EterniumUI_Destroyed or not row.Parent then return false, "Control was destroyed" end
@@ -11370,47 +11371,47 @@ local function EterniumUI_InstallDisabled(element, row, options, render)
     element:SetDisabled(initial)
 end
 
-local function EterniumUI_ValidConfigName(name)
+EterniumUI._Internal.EterniumUI_ValidConfigName = function(name)
     if type(name) ~= "string" then return false end
     if name == "" or name == "_autoload" or #name > 80 or name:match("^%s*$") then return false end
     if name:find("..", 1, true) or name:find('[\\/%c:*?"<>|]') then return false end
     return true
 end
 
-local function EterniumUI_ConfigDirectory(configId)
+EterniumUI._Internal.EterniumUI_ConfigDirectory = function(configId)
     return EterniumUI_ConfigFolder .. "/" .. tostring(configId)
 end
-local function EterniumUI_ConfigPath(configId, name)
+EterniumUI._Internal.EterniumUI_ConfigPath = function(configId, name)
     return EterniumUI_ConfigFolder .. "/" .. tostring(configId) .. ".json"
 end
-local function EterniumUI_LegacyConfigPath(configId, name)
+EterniumUI._Internal.EterniumUI_LegacyConfigPath = function(configId, name)
     return EterniumUI_ConfigFolder .. "/" .. tostring(configId) .. ".json"
 end
-local function EterniumUI_EnsureConfigDirectory(configId)
+EterniumUI._Internal.EterniumUI_EnsureConfigDirectory = function(configId)
     if not isfolder(EterniumUI_ConfigFolder) then makefolder(EterniumUI_ConfigFolder) end
-    local dir = EterniumUI_ConfigDirectory(configId)
+    local dir = EterniumUI._Internal.EterniumUI_ConfigDirectory(configId)
     if not isfolder(dir) then makefolder(dir) end
 end
 
-local function EterniumUI_SaveConfig(placeId, configName, data)
-    if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
+EterniumUI._Internal.EterniumUI_SaveConfig = function(placeId, configName, data)
+    if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
     if type(writefile) ~= "function" or type(isfolder) ~= "function" or type(makefolder) ~= "function" then
         return false, "Filesystem is unavailable"
     end
     local ok, err = pcall(function()
-        EterniumUI_EnsureConfigDirectory(placeId)
-        writefile(EterniumUI_ConfigPath(placeId, configName), HttpService:JSONEncode(data))
+        EterniumUI._Internal.EterniumUI_EnsureConfigDirectory(placeId)
+        writefile(EterniumUI._Internal.EterniumUI_ConfigPath(placeId, configName), HttpService:JSONEncode(data))
     end)
     if not ok then return false, tostring(err) end
     return true
 end
 
-local function EterniumUI_LoadConfig(placeId, configName)
-    if not EterniumUI_ValidConfigName(configName) then return nil, "Invalid config name" end
+EterniumUI._Internal.EterniumUI_LoadConfig = function(placeId, configName)
+    if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then return nil, "Invalid config name" end
     if type(readfile) ~= "function" or type(isfile) ~= "function" then return nil, "Filesystem is unavailable" end
     local ok, data = pcall(function()
-        local path = EterniumUI_ConfigPath(placeId, configName)
-        if not isfile(path) then path = EterniumUI_LegacyConfigPath(placeId, configName) end
+        local path = EterniumUI._Internal.EterniumUI_ConfigPath(placeId, configName)
+        if not isfile(path) then path = EterniumUI._Internal.EterniumUI_LegacyConfigPath(placeId, configName) end
         if not isfile(path) then return nil end
         return HttpService:JSONDecode(readfile(path))
     end)
@@ -11419,12 +11420,12 @@ local function EterniumUI_LoadConfig(placeId, configName)
     return data
 end
 
-local function EterniumUI_DeleteConfig(placeId, configName)
-    if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
+EterniumUI._Internal.EterniumUI_DeleteConfig = function(placeId, configName)
+    if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
     if type(delfile) ~= "function" or type(isfile) ~= "function" then return false, "Filesystem is unavailable" end
     local ok, err = pcall(function()
-        local path = EterniumUI_ConfigPath(placeId, configName)
-        local legacy = EterniumUI_LegacyConfigPath(placeId, configName)
+        local path = EterniumUI._Internal.EterniumUI_ConfigPath(placeId, configName)
+        local legacy = EterniumUI._Internal.EterniumUI_LegacyConfigPath(placeId, configName)
 
         if isfile(legacy) then error("Legacy file must be removed manually: " .. legacy) end
         if not isfile(path) then error("Config not found") end
@@ -11434,14 +11435,14 @@ local function EterniumUI_DeleteConfig(placeId, configName)
     return true
 end
 
-local function EterniumUI_ListConfigs(placeId)
+EterniumUI._Internal.EterniumUI_ListConfigs = function(placeId)
     if type(listfiles) ~= "function" or type(isfolder) ~= "function" then return {} end
     local configs, seen = {}, {}
     local function add(name)
-        if EterniumUI_ValidConfigName(name) and not seen[name] then seen[name] = true; table.insert(configs, name) end
+        if EterniumUI._Internal.EterniumUI_ValidConfigName(name) and not seen[name] then seen[name] = true; table.insert(configs, name) end
     end
     local ok, files = pcall(function()
-        local dir = EterniumUI_ConfigDirectory(placeId)
+        local dir = EterniumUI._Internal.EterniumUI_ConfigDirectory(placeId)
         return isfolder(dir) and listfiles(dir) or {}
     end)
     if ok then
@@ -11465,56 +11466,56 @@ local function EterniumUI_ListConfigs(placeId)
     return configs
 end
 
-local function EterniumUI_AutoloadPath(configId)
-    return EterniumUI_ConfigDirectory(configId) .. "/_autoload.json"
+EterniumUI._Internal.EterniumUI_AutoloadPath = function(configId)
+    return EterniumUI._Internal.EterniumUI_ConfigDirectory(configId) .. "/_autoload.json"
 end
-local function EterniumUI_LegacyAutoloadPath(configId)
+EterniumUI._Internal.EterniumUI_LegacyAutoloadPath = function(configId)
     return EterniumUI_ConfigFolder .. "/" .. tostring(configId) .. "__autoload.json"
 end
-local function EterniumUI_GetAutoloadName(configId)
+EterniumUI._Internal.EterniumUI_GetAutoloadName = function(configId)
     if type(readfile) ~= "function" or type(isfile) ~= "function" then return nil end
     local ok, name = pcall(function()
-        local path = EterniumUI_AutoloadPath(configId)
-        if not isfile(path) then path = EterniumUI_LegacyAutoloadPath(configId) end
+        local path = EterniumUI._Internal.EterniumUI_AutoloadPath(configId)
+        if not isfile(path) then path = EterniumUI._Internal.EterniumUI_LegacyAutoloadPath(configId) end
         if isfile(path) then
             local data = HttpService:JSONDecode(readfile(path))
             return type(data) == "table" and data.name or nil
         end
         return nil
     end)
-    return ok and EterniumUI_ValidConfigName(name) and name or nil
+    return ok and EterniumUI._Internal.EterniumUI_ValidConfigName(name) and name or nil
 end
-local function EterniumUI_SetAutoloadName(configId, name)
-    if not EterniumUI_ValidConfigName(name) then return false, "Invalid config name" end
+EterniumUI._Internal.EterniumUI_SetAutoloadName = function(configId, name)
+    if not EterniumUI._Internal.EterniumUI_ValidConfigName(name) then return false, "Invalid config name" end
     if type(writefile) ~= "function" or type(isfolder) ~= "function" or type(makefolder) ~= "function" then
         return false, "Filesystem is unavailable"
     end
     local ok, err = pcall(function()
-        EterniumUI_EnsureConfigDirectory(configId)
-        writefile(EterniumUI_AutoloadPath(configId), HttpService:JSONEncode({ name = name }))
+        EterniumUI._Internal.EterniumUI_EnsureConfigDirectory(configId)
+        writefile(EterniumUI._Internal.EterniumUI_AutoloadPath(configId), HttpService:JSONEncode({ name = name }))
     end)
     if not ok then return false, tostring(err) end
     return true
 end
 
-local function EterniumUI_SaveKey(key, duration, filename)
+EterniumUI._Internal.EterniumUI_SaveKey = function(key, duration, filename)
     if not writefile then return false end
     return pcall(function()
         writefile(filename, HttpService:JSONEncode({ key = key, timestamp = os.time(), expiresAt = os.time() + (duration or 86400) }))
     end)
 end
 
-local function EterniumUI_ClearKey(filename)
+EterniumUI._Internal.EterniumUI_ClearKey = function(filename)
     if not delfile then return false end
     return pcall(function() if isfile(filename) then delfile(filename) end end)
 end
 
-local function EterniumUI_LoadKey(filename)
+EterniumUI._Internal.EterniumUI_LoadKey = function(filename)
     if not readfile or not isfile then return nil end
     local ok, data = pcall(function()
         if isfile(filename) then
             local d = HttpService:JSONDecode(readfile(filename))
-            if d.expiresAt and os.time() > d.expiresAt then EterniumUI_ClearKey(filename) return nil end
+            if d.expiresAt and os.time() > d.expiresAt then EterniumUI._Internal.EterniumUI_ClearKey(filename) return nil end
             return d.key
         end
         return nil
@@ -11545,17 +11546,17 @@ function EterniumUI_Startup.ValidateCachedKey(key, validator)
     while not resolved and not EterniumUI_Destroyed and tick() - start < 5 do task.wait(0.05) end
     if not resolved then
         cancelled = true
-        EterniumUI_CancelTask(pending)
+        EterniumUI._Internal.EterniumUI_CancelTask(pending)
     end
     return resolved and valid
 end
 
 function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     local gui = Instance.new("ScreenGui")
-    gui.Name = EterniumUI_RandName("Discord")
+    gui.Name = EterniumUI._Internal.EterniumUI_RandName("Discord")
     gui.ResetOnSpawn = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    EterniumUI_InitGui(gui, 250)
+    EterniumUI._Internal.EterniumUI_InitGui(gui, 250)
     local frame = Instance.new("Frame")
     frame.Size = UDim2.fromOffset(460, 280)
     frame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -11563,20 +11564,20 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     frame.BackgroundColor3 = EterniumUI_Theme.Background
     frame.BorderSizePixel = 0
     frame.Parent = gui
-    EterniumUI_TrackTransientGui(gui, frame, 460, 280)
-    EterniumUI_AddStroke(frame, EterniumUI_Theme.Border)
-    EterniumUI_AddRadius(frame, "Window")
-    EterniumUI_RegTrans(frame)
-    EterniumUI_Paint(function() frame.BackgroundColor3 = EterniumUI_Theme.Background end, gui)
+    EterniumUI._Internal.EterniumUI_TrackTransientGui(gui, frame, 460, 280)
+    EterniumUI._Internal.EterniumUI_AddStroke(frame, EterniumUI_Theme.Border)
+    EterniumUI._Internal.EterniumUI_AddRadius(frame, "Window")
+    EterniumUI._Internal.EterniumUI_RegTrans(frame)
+    EterniumUI._Internal.EterniumUI_Paint(function() frame.BackgroundColor3 = EterniumUI_Theme.Background end, gui)
     local iconFrame = Instance.new("Frame")
     iconFrame.Size = UDim2.fromOffset(44, 44)
     iconFrame.Position = UDim2.new(0.5, -22, 0, 20)
     iconFrame.BackgroundColor3 = EterniumUI_Theme.Accent
     iconFrame.BorderSizePixel = 0
     iconFrame.Parent = frame
-    EterniumUI_AddRadius(iconFrame, 10)
-    EterniumUI_Paint(function() iconFrame.BackgroundColor3 = EterniumUI_Theme.Accent end, gui)
-    local iconLetter = EterniumUI_CreateLogo(iconFrame, 34, function() return EterniumUI_Theme.Background end)
+    EterniumUI._Internal.EterniumUI_AddRadius(iconFrame, 10)
+    EterniumUI._Internal.EterniumUI_Paint(function() iconFrame.BackgroundColor3 = EterniumUI_Theme.Accent end, gui)
+    local iconLetter = EterniumUI._Internal.EterniumUI_CreateLogo(iconFrame, 34, function() return EterniumUI_Theme.Background end)
     iconLetter.Position = UDim2.fromOffset(5, 5)
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, -40, 0, 24)
@@ -11589,7 +11590,7 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     title.TextColor3 = EterniumUI_Theme.Text
     title.TextXAlignment = Enum.TextXAlignment.Center
     title.Parent = frame
-    EterniumUI_Paint(function() title.TextColor3 = EterniumUI_Theme.Text end, gui)
+    EterniumUI._Internal.EterniumUI_Paint(function() title.TextColor3 = EterniumUI_Theme.Text end, gui)
     local sub = Instance.new("TextLabel")
     sub.Size = UDim2.new(1, -40, 0, 36)
     sub.Position = UDim2.new(0.5, 0, 0, 108)
@@ -11602,7 +11603,7 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     sub.TextXAlignment = Enum.TextXAlignment.Center
     sub.TextWrapped = true
     sub.Parent = frame
-    EterniumUI_Paint(function() sub.TextColor3 = EterniumUI_Theme.TextDim end, gui)
+    EterniumUI._Internal.EterniumUI_Paint(function() sub.TextColor3 = EterniumUI_Theme.TextDim end, gui)
     local inviteLabel = Instance.new("Frame")
     inviteLabel.Size = UDim2.new(1, -40, 0, 44)
     inviteLabel.Position = UDim2.new(0.5, 0, 0, 156)
@@ -11610,10 +11611,10 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     inviteLabel.BackgroundColor3 = EterniumUI_Theme.Card
     inviteLabel.BorderSizePixel = 0
     inviteLabel.Parent = frame
-    EterniumUI_AddStroke(inviteLabel, EterniumUI_Theme.Border)
-    EterniumUI_AddRadius(inviteLabel, "Theme")
-    EterniumUI_RegTrans(inviteLabel)
-    EterniumUI_Paint(function() inviteLabel.BackgroundColor3 = EterniumUI_Theme.Card end, gui)
+    EterniumUI._Internal.EterniumUI_AddStroke(inviteLabel, EterniumUI_Theme.Border)
+    EterniumUI._Internal.EterniumUI_AddRadius(inviteLabel, "Theme")
+    EterniumUI._Internal.EterniumUI_RegTrans(inviteLabel)
+    EterniumUI._Internal.EterniumUI_Paint(function() inviteLabel.BackgroundColor3 = EterniumUI_Theme.Card end, gui)
     local inviteText = Instance.new("TextLabel")
     inviteText.Position = UDim2.fromOffset(12, 0)
     inviteText.Size = UDim2.new(1, -24, 1, 0)
@@ -11624,7 +11625,7 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     inviteText.TextColor3 = EterniumUI_Theme.Accent
     inviteText.TextXAlignment = Enum.TextXAlignment.Center
     inviteText.Parent = inviteLabel
-    EterniumUI_Paint(function() inviteText.TextColor3 = EterniumUI_Theme.Accent end, gui)
+    EterniumUI._Internal.EterniumUI_Paint(function() inviteText.TextColor3 = EterniumUI_Theme.Accent end, gui)
     local copyBtn = Instance.new("TextButton")
     copyBtn.Size = UDim2.new(0.5, -24, 0, 44)
     copyBtn.Position = UDim2.new(0, 20, 0, 216)
@@ -11636,8 +11637,8 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     copyBtn.TextColor3 = EterniumUI_Theme.Background
     copyBtn.AutoButtonColor = false
     copyBtn.Parent = frame
-    EterniumUI_AddRadius(copyBtn, "Theme")
-    EterniumUI_Paint(function() copyBtn.BackgroundColor3 = EterniumUI_Theme.Accent; copyBtn.TextColor3 = EterniumUI_Theme.Background end, gui)
+    EterniumUI._Internal.EterniumUI_AddRadius(copyBtn, "Theme")
+    EterniumUI._Internal.EterniumUI_Paint(function() copyBtn.BackgroundColor3 = EterniumUI_Theme.Accent; copyBtn.TextColor3 = EterniumUI_Theme.Background end, gui)
     local skipBtn = Instance.new("TextButton")
     skipBtn.Size = UDim2.new(0.5, -24, 0, 44)
     skipBtn.Position = UDim2.new(0.5, 4, 0, 216)
@@ -11650,17 +11651,17 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
     skipBtn.AutoButtonColor = false
     skipBtn.Parent = frame
     local showingLink = false
-    EterniumUI_BindLocaleRefresh(gui, function()
+    EterniumUI._Internal.EterniumUI_BindLocaleRefresh(gui, function()
         title.Text = EterniumUI_Locale.JoinDiscord
         sub.Text = EterniumUI_Locale.DiscordSubtitle
         skipBtn.Text = EterniumUI_Locale.Skip
         if not showingLink then copyBtn.Text = EterniumUI_Locale.CopyLink end
     end)
-    local skipSt = EterniumUI_AddStroke(skipBtn, EterniumUI_Theme.Border)
-    EterniumUI_AddRadius(skipBtn, "Theme")
-    EterniumUI_Paint(function() skipBtn.BackgroundColor3 = EterniumUI_Theme.Card; skipBtn.TextColor3 = EterniumUI_Theme.Text end, gui)
-    skipBtn.MouseEnter:Connect(function() EterniumUI_Animate(skipSt, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
-    skipBtn.MouseLeave:Connect(function() EterniumUI_Animate(skipSt, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
+    local skipSt = EterniumUI._Internal.EterniumUI_AddStroke(skipBtn, EterniumUI_Theme.Border)
+    EterniumUI._Internal.EterniumUI_AddRadius(skipBtn, "Theme")
+    EterniumUI._Internal.EterniumUI_Paint(function() skipBtn.BackgroundColor3 = EterniumUI_Theme.Card; skipBtn.TextColor3 = EterniumUI_Theme.Text end, gui)
+    skipBtn.MouseEnter:Connect(function() EterniumUI._Internal.EterniumUI_Animate(skipSt, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
+    skipBtn.MouseLeave:Connect(function() EterniumUI._Internal.EterniumUI_Animate(skipSt, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
     copyBtn.Activated:Connect(function()
         local link = "https://discord.gg/" .. invite
         local copied = false
@@ -11680,19 +11681,19 @@ function EterniumUI_Startup.ShowDiscordPrompt(invite, callback)
             end)
             return
         end
-        EterniumUI_CloseTransientGui(gui)
+        EterniumUI._Internal.EterniumUI_CloseTransientGui(gui)
         callback(true)
     end)
-    skipBtn.Activated:Connect(function() EterniumUI_CloseTransientGui(gui); callback(false) end)
+    skipBtn.Activated:Connect(function() EterniumUI._Internal.EterniumUI_CloseTransientGui(gui); callback(false) end)
     return gui
 end
 
 function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     local gui = Instance.new("ScreenGui")
-    gui.Name = EterniumUI_RandName("Key")
+    gui.Name = EterniumUI._Internal.EterniumUI_RandName("Key")
     gui.ResetOnSpawn = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    EterniumUI_InitGui(gui, 200)
+    EterniumUI._Internal.EterniumUI_InitGui(gui, 200)
     local frame = Instance.new("Frame")
     frame.Size = UDim2.fromOffset(430, 280)
     frame.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -11700,33 +11701,33 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     frame.BackgroundColor3 = EterniumUI_Theme.Background
     frame.BorderSizePixel = 0
     frame.Parent = gui
-    EterniumUI_TrackTransientGui(gui, frame, 430, 280)
-    EterniumUI_AddStroke(frame, EterniumUI_Theme.Border)
-    EterniumUI_AddRadius(frame, "Window")
-    EterniumUI_RegTrans(frame)
-    EterniumUI_Paint(function() frame.BackgroundColor3 = EterniumUI_Theme.Background end, gui)
+    EterniumUI._Internal.EterniumUI_TrackTransientGui(gui, frame, 430, 280)
+    EterniumUI._Internal.EterniumUI_AddStroke(frame, EterniumUI_Theme.Border)
+    EterniumUI._Internal.EterniumUI_AddRadius(frame, "Window")
+    EterniumUI._Internal.EterniumUI_RegTrans(frame)
+    EterniumUI._Internal.EterniumUI_Paint(function() frame.BackgroundColor3 = EterniumUI_Theme.Background end, gui)
     local title = Instance.new("TextLabel")
     title.Size = UDim2.new(1, -24, 0, 24)
     title.Position = UDim2.fromOffset(16, 18)
     title.BackgroundTransparency = 1
-    title.Text = options.Title and EterniumUI_TranslateText(options.Title) or EterniumUI_Locale.EnterKey
+    title.Text = options.Title and EterniumUI._Internal.EterniumUI_TranslateText(options.Title) or EterniumUI_Locale.EnterKey
     title.Font = EterniumUI_Brand.Font
     title.TextSize = 16
     title.TextColor3 = EterniumUI_Theme.Text
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.Parent = frame
-    EterniumUI_Paint(function() title.TextColor3 = EterniumUI_Theme.Text end, gui)
+    EterniumUI._Internal.EterniumUI_Paint(function() title.TextColor3 = EterniumUI_Theme.Text end, gui)
     local sub = Instance.new("TextLabel")
     sub.Size = UDim2.new(1, -24, 0, 18)
     sub.Position = UDim2.fromOffset(16, 46)
     sub.BackgroundTransparency = 1
-    sub.Text = options.Subtitle and EterniumUI_TranslateText(options.Subtitle) or EterniumUI_Locale.EnterKeySubtitle
+    sub.Text = options.Subtitle and EterniumUI._Internal.EterniumUI_TranslateText(options.Subtitle) or EterniumUI_Locale.EnterKeySubtitle
     sub.Font = EterniumUI_Brand.FontBody
     sub.TextSize = 12
     sub.TextColor3 = EterniumUI_Theme.TextDim
     sub.TextXAlignment = Enum.TextXAlignment.Left
     sub.Parent = frame
-    EterniumUI_Paint(function() sub.TextColor3 = EterniumUI_Theme.TextDim end, gui)
+    EterniumUI._Internal.EterniumUI_Paint(function() sub.TextColor3 = EterniumUI_Theme.TextDim end, gui)
     local input = Instance.new("TextBox")
     input.Size = UDim2.new(1, -32, 0, 38)
     input.Position = UDim2.fromOffset(16, 80)
@@ -11741,10 +11742,10 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     input.TextXAlignment = Enum.TextXAlignment.Left
     input.ClearTextOnFocus = false
     input.Parent = frame
-    local ist = EterniumUI_AddStroke(input, EterniumUI_Theme.Border)
-    EterniumUI_AddRadius(input, "Theme")
-    EterniumUI_RegTrans(input)
-    EterniumUI_Paint(function() input.BackgroundColor3 = EterniumUI_Theme.Card; input.TextColor3 = EterniumUI_Theme.Text; input.PlaceholderColor3 = EterniumUI_Theme.TextDim end, gui)
+    local ist = EterniumUI._Internal.EterniumUI_AddStroke(input, EterniumUI_Theme.Border)
+    EterniumUI._Internal.EterniumUI_AddRadius(input, "Theme")
+    EterniumUI._Internal.EterniumUI_RegTrans(input)
+    EterniumUI._Internal.EterniumUI_Paint(function() input.BackgroundColor3 = EterniumUI_Theme.Card; input.TextColor3 = EterniumUI_Theme.Text; input.PlaceholderColor3 = EterniumUI_Theme.TextDim end, gui)
     local ip = Instance.new("UIPadding")
     ip.PaddingLeft = UDim.new(0, 12); ip.PaddingRight = UDim.new(0, 12); ip.Parent = input
     input.Focused:Connect(function() ist.Color = EterniumUI_Theme.BorderHover end)
@@ -11753,13 +11754,13 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     note.Size = UDim2.new(1, -32, 0, 18)
     note.Position = UDim2.fromOffset(16, 124)
     note.BackgroundTransparency = 1
-    note.Text = EterniumUI_TranslateText(options.Note or "")
+    note.Text = EterniumUI._Internal.EterniumUI_TranslateText(options.Note or "")
     note.Font = EterniumUI_Brand.FontBody
     note.TextSize = 11
     note.TextColor3 = EterniumUI_Theme.TextDim
     note.TextXAlignment = Enum.TextXAlignment.Left
     note.Parent = frame
-    EterniumUI_Paint(function() note.TextColor3 = EterniumUI_Theme.TextDim end, gui)
+    EterniumUI._Internal.EterniumUI_Paint(function() note.TextColor3 = EterniumUI_Theme.TextDim end, gui)
     local submit = Instance.new("TextButton")
     submit.Size = UDim2.new(0.5, -21, 0, 40)
     submit.Position = UDim2.new(0, 16, 0, 162)
@@ -11771,8 +11772,8 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     submit.TextColor3 = EterniumUI_Theme.Background
     submit.AutoButtonColor = false
     submit.Parent = frame
-    EterniumUI_AddRadius(submit, "Theme")
-    EterniumUI_Paint(function() submit.BackgroundColor3 = EterniumUI_Theme.Accent; submit.TextColor3 = EterniumUI_Theme.Background end, gui)
+    EterniumUI._Internal.EterniumUI_AddRadius(submit, "Theme")
+    EterniumUI._Internal.EterniumUI_Paint(function() submit.BackgroundColor3 = EterniumUI_Theme.Accent; submit.TextColor3 = EterniumUI_Theme.Background end, gui)
     local cancel = Instance.new("TextButton")
     cancel.Size = UDim2.new(0.5, -21, 0, 40)
     cancel.Position = UDim2.new(0.5, 5, 0, 162)
@@ -11784,11 +11785,11 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     cancel.TextColor3 = EterniumUI_Theme.TextDim
     cancel.AutoButtonColor = false
     cancel.Parent = frame
-    local cst = EterniumUI_AddStroke(cancel, EterniumUI_Theme.Border)
-    EterniumUI_AddRadius(cancel, "Theme")
-    EterniumUI_Paint(function() cancel.BackgroundColor3 = EterniumUI_Theme.CardHover; cancel.TextColor3 = EterniumUI_Theme.TextDim end, gui)
-    cancel.MouseEnter:Connect(function() EterniumUI_Animate(cst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
-    cancel.MouseLeave:Connect(function() EterniumUI_Animate(cst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
+    local cst = EterniumUI._Internal.EterniumUI_AddStroke(cancel, EterniumUI_Theme.Border)
+    EterniumUI._Internal.EterniumUI_AddRadius(cancel, "Theme")
+    EterniumUI._Internal.EterniumUI_Paint(function() cancel.BackgroundColor3 = EterniumUI_Theme.CardHover; cancel.TextColor3 = EterniumUI_Theme.TextDim end, gui)
+    cancel.MouseEnter:Connect(function() EterniumUI._Internal.EterniumUI_Animate(cst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
+    cancel.MouseLeave:Connect(function() EterniumUI._Internal.EterniumUI_Animate(cst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
     local err = Instance.new("TextLabel")
     err.Size = UDim2.new(1, -32, 0, 20)
     err.Position = UDim2.fromOffset(16, 214)
@@ -11800,10 +11801,10 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     err.TextXAlignment = Enum.TextXAlignment.Left
     err.Parent = frame
     local statusKey
-    EterniumUI_BindLocaleRefresh(gui, function()
-        title.Text = options.Title and EterniumUI_TranslateText(options.Title) or EterniumUI_Locale.EnterKey
-        sub.Text = options.Subtitle and EterniumUI_TranslateText(options.Subtitle) or EterniumUI_Locale.EnterKeySubtitle
-        note.Text = EterniumUI_TranslateText(options.Note or "")
+    EterniumUI._Internal.EterniumUI_BindLocaleRefresh(gui, function()
+        title.Text = options.Title and EterniumUI._Internal.EterniumUI_TranslateText(options.Title) or EterniumUI_Locale.EnterKey
+        sub.Text = options.Subtitle and EterniumUI._Internal.EterniumUI_TranslateText(options.Subtitle) or EterniumUI_Locale.EnterKeySubtitle
+        note.Text = EterniumUI._Internal.EterniumUI_TranslateText(options.Note or "")
         input.PlaceholderText = EterniumUI_Locale.EnterKeyPlaceholder
         submit.Text = EterniumUI_Locale.Submit
         cancel.Text = EterniumUI_Locale.Cancel
@@ -11815,7 +11816,7 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
         validationGeneration = validationGeneration + 1
         local pending = validationTask
         validationTask = nil
-        EterniumUI_CancelTask(pending)
+        EterniumUI._Internal.EterniumUI_CancelTask(pending)
     end
     gui.Destroying:Connect(cancelValidation)
     local function doSubmit()
@@ -11851,8 +11852,8 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
                 return
             end
             if result then
-                EterniumUI_SaveKey(key, options.Duration, options.FileName)
-                EterniumUI_CloseTransientGui(gui)
+                EterniumUI._Internal.EterniumUI_SaveKey(key, options.Duration, options.FileName)
+                EterniumUI._Internal.EterniumUI_CloseTransientGui(gui)
                 callback(true, key)
             else
                 statusKey = "InvalidKey"
@@ -11864,7 +11865,7 @@ function EterniumUI_Startup.ShowKeyScreen(options, validator, callback)
     end
     submit.Activated:Connect(doSubmit)
     input.FocusLost:Connect(function(enter) if enter then doSubmit() end end)
-    cancel.Activated:Connect(function() EterniumUI_CloseTransientGui(gui); callback(false, nil) end)
+    cancel.Activated:Connect(function() EterniumUI._Internal.EterniumUI_CloseTransientGui(gui); callback(false, nil) end)
     input:CaptureFocus()
     return gui
 end
@@ -11903,7 +11904,7 @@ function EterniumUI_Notify.Flush()
         while #EterniumUI_Notify.Queue > 0 and not EterniumUI_Destroyed do
             local nextEntry = EterniumUI_Notify.Queue[1]
             if nextEntry.measure then nextEntry.height = nextEntry.measure().height end
-            local usable = EterniumUI_ViewportUsable()
+            local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
             local available = math.max(1, usable.Y - 40)
             local function usedHeight()
                 local height = 0
@@ -11942,11 +11943,11 @@ function EterniumUI:Notify(options)
     local cachedWidth, cachedAvailable, cachedMetrics
     local function resolveText(source, key, args, translateArg)
         local text = key and EterniumUI_Locale[key] or nil
-        if text == nil then return EterniumUI_TranslateText(source) end
+        if text == nil then return EterniumUI._Internal.EterniumUI_TranslateText(source) end
         if args then
             local formatted = table.clone(args)
             if translateArg and formatted[translateArg] ~= nil then
-                formatted[translateArg] = EterniumUI_TranslateError(formatted[translateArg])
+                formatted[translateArg] = EterniumUI._Internal.EterniumUI_TranslateError(formatted[translateArg])
             end
             local ok, result = pcall(string.format, text, table.unpack(formatted))
             if ok then return result end
@@ -11964,7 +11965,7 @@ function EterniumUI:Notify(options)
     local function measure(width)
         updateText()
         width = width or EterniumUI_NOTIFY_WIDTH
-        local usable = EterniumUI_ViewportUsable()
+        local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
         local available = math.max(1, usable.Y - 40)
         if width ~= cachedWidth or available ~= cachedAvailable then
             cachedWidth, cachedAvailable = width, available
@@ -12005,10 +12006,10 @@ function EterniumUI:Notify(options)
         card.BackgroundColor3 = EterniumUI_Theme.Card
         card.BorderSizePixel = 0
         card.Parent = holder
-        EterniumUI_AddStroke(card, nil, nil, holder, borderColor)
-        EterniumUI_AddRadius(card, "Window", holder)
-        EterniumUI_RegTrans(card)
-        EterniumUI_Paint(function() card.BackgroundColor3 = EterniumUI_Theme.Card end, holder)
+        EterniumUI._Internal.EterniumUI_AddStroke(card, nil, nil, holder, borderColor)
+        EterniumUI._Internal.EterniumUI_AddRadius(card, "Window", holder)
+        EterniumUI._Internal.EterniumUI_RegTrans(card)
+        EterniumUI._Internal.EterniumUI_Paint(function() card.BackgroundColor3 = EterniumUI_Theme.Card end, holder)
         local tl = Instance.new("TextLabel")
         tl.Name = "EterniumUI_NotificationTitle"
         tl.Position = UDim2.fromOffset(16, 13)
@@ -12022,7 +12023,7 @@ function EterniumUI:Notify(options)
         tl.TextWrapped = true
         tl.TextTruncate = Enum.TextTruncate.AtEnd
         tl.Parent = card
-        EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, holder)
+        EterniumUI._Internal.EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, holder)
         local close = Instance.new("TextButton")
         close.Size = UDim2.fromOffset(40, 36)
         close.Position = UDim2.new(1, -48, 0, 0)
@@ -12033,7 +12034,7 @@ function EterniumUI:Notify(options)
         close.TextColor3 = EterniumUI_Theme.TextDim
         close.AutoButtonColor = false
         close.Parent = card
-        EterniumUI_Paint(function() close.TextColor3 = EterniumUI_Theme.TextDim end, holder)
+        EterniumUI._Internal.EterniumUI_Paint(function() close.TextColor3 = EterniumUI_Theme.TextDim end, holder)
         close.Activated:Connect(function() destroyNotify("Close") end)
         local scroll = Instance.new("ScrollingFrame")
         scroll.Name = "EterniumUI_NotificationScroll"
@@ -12055,8 +12056,8 @@ function EterniumUI:Notify(options)
         cl.TextYAlignment = Enum.TextYAlignment.Top
         cl.TextWrapped = true
         cl.Parent = scroll
-        EterniumUI_Paint(function() cl.TextColor3 = EterniumUI_Theme.TextDim; scroll.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover end, holder)
-        EterniumUI_BindLocaleRefresh(holder, function()
+        EterniumUI._Internal.EterniumUI_Paint(function() cl.TextColor3 = EterniumUI_Theme.TextDim; scroll.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover end, holder)
+        EterniumUI._Internal.EterniumUI_BindLocaleRefresh(holder, function()
             updateText()
             if tl.Parent then tl.Text = t end
             if cl.Parent then cl.Text = c end
@@ -12069,7 +12070,7 @@ function EterniumUI:Notify(options)
             inputBox.BackgroundColor3 = EterniumUI_Theme.Background
             inputBox.BorderSizePixel = 0
             inputBox.Text = ""
-            inputBox.PlaceholderText = options.InputPlaceholder and EterniumUI_TranslateText(options.InputPlaceholder) or EterniumUI_Locale.InputPlaceholder
+            inputBox.PlaceholderText = options.InputPlaceholder and EterniumUI._Internal.EterniumUI_TranslateText(options.InputPlaceholder) or EterniumUI_Locale.InputPlaceholder
             inputBox.Font = EterniumUI_Brand.FontMono
             inputBox.TextSize = 12
             inputBox.TextColor3 = EterniumUI_Theme.Text
@@ -12077,15 +12078,15 @@ function EterniumUI:Notify(options)
             inputBox.TextXAlignment = Enum.TextXAlignment.Left
             inputBox.ClearTextOnFocus = false
             inputBox.Parent = card
-            local ibst = EterniumUI_AddStroke(inputBox, EterniumUI_Theme.Border, nil, holder)
-            EterniumUI_AddRadius(inputBox, 5)
+            local ibst = EterniumUI._Internal.EterniumUI_AddStroke(inputBox, EterniumUI_Theme.Border, nil, holder)
+            EterniumUI._Internal.EterniumUI_AddRadius(inputBox, 5)
             local ibpad = Instance.new("UIPadding")
             ibpad.PaddingLeft = UDim.new(0, 8); ibpad.PaddingRight = UDim.new(0, 8); ibpad.Parent = inputBox
             inputBox.Focused:Connect(function() ibst.Color = EterniumUI_Theme.BorderHover end)
             local function submitInput()
                 if EterniumUI_Destroyed or not entry or entry.closed or entry.inputRunning then return end
                 entry.inputRunning = true
-                EterniumUI_SafeUserCall(inputCallback, inputBox.Text)
+                EterniumUI._Internal.EterniumUI_SafeUserCall(inputCallback, inputBox.Text)
                 entry.inputRunning = false
                 if options.CloseOnInput ~= false then destroyNotify("Input") end
             end
@@ -12104,13 +12105,13 @@ function EterniumUI:Notify(options)
             submit.TextColor3 = EterniumUI_Theme.Text
             submit.AutoButtonColor = false
             submit.Parent = card
-            EterniumUI_AddStroke(submit, EterniumUI_Theme.Border, nil, holder)
-            EterniumUI_AddRadius(submit, 5)
-            EterniumUI_Paint(function()
+            EterniumUI._Internal.EterniumUI_AddStroke(submit, EterniumUI_Theme.Border, nil, holder)
+            EterniumUI._Internal.EterniumUI_AddRadius(submit, 5)
+            EterniumUI._Internal.EterniumUI_Paint(function()
                 submit.BackgroundColor3 = EterniumUI_Theme.Background
                 submit.TextColor3 = EterniumUI_Theme.Text
                 submit.Text = EterniumUI_Locale.Submit
-                inputBox.PlaceholderText = options.InputPlaceholder and EterniumUI_TranslateText(options.InputPlaceholder) or EterniumUI_Locale.InputPlaceholder
+                inputBox.PlaceholderText = options.InputPlaceholder and EterniumUI._Internal.EterniumUI_TranslateText(options.InputPlaceholder) or EterniumUI_Locale.InputPlaceholder
             end, holder)
             submit.Activated:Connect(submitInput)
         end
@@ -12130,28 +12131,28 @@ function EterniumUI:Notify(options)
                 btn.Size = UDim2.new(1 / #buttons, -6 * (#buttons - 1) / #buttons, 1, 0)
                 btn.BackgroundColor3 = EterniumUI_Theme.Background
                 btn.BorderSizePixel = 0
-                btn.Text = EterniumUI_TranslateText(btnData.Title or "")
+                btn.Text = EterniumUI._Internal.EterniumUI_TranslateText(btnData.Title or "")
                 btn.Font = EterniumUI_Brand.FontBody
                 btn.TextSize = 12
                 btn.TextColor3 = EterniumUI_Theme.Text
                 btn.AutoButtonColor = false
                 btn.Parent = btnRow
                 if btnData._TitleKey then
-                    EterniumUI_BindLocaleRefresh(holder, function()
+                    EterniumUI._Internal.EterniumUI_BindLocaleRefresh(holder, function()
                         if btn.Parent then btn.Text = EterniumUI_Locale[btnData._TitleKey] or tostring(btnData.Title or "") end
                     end)
                 else
-                    EterniumUI_BindText(btn, "Text", btnData.Title or "", holder)
+                    EterniumUI._Internal.EterniumUI_BindText(btn, "Text", btnData.Title or "", holder)
                 end
-                local bst = EterniumUI_AddStroke(btn, EterniumUI_Theme.Border, nil, holder)
-                EterniumUI_AddRadius(btn, 5)
-                EterniumUI_Paint(function() btn.BackgroundColor3 = EterniumUI_Theme.Background; btn.TextColor3 = EterniumUI_Theme.Text end, holder)
-                btn.MouseEnter:Connect(function() EterniumUI_Animate(bst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
-                btn.MouseLeave:Connect(function() EterniumUI_Animate(bst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
+                local bst = EterniumUI._Internal.EterniumUI_AddStroke(btn, EterniumUI_Theme.Border, nil, holder)
+                EterniumUI._Internal.EterniumUI_AddRadius(btn, 5)
+                EterniumUI._Internal.EterniumUI_Paint(function() btn.BackgroundColor3 = EterniumUI_Theme.Background; btn.TextColor3 = EterniumUI_Theme.Text end, holder)
+                btn.MouseEnter:Connect(function() EterniumUI._Internal.EterniumUI_Animate(bst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
+                btn.MouseLeave:Connect(function() EterniumUI._Internal.EterniumUI_Animate(bst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
                 btn.Activated:Connect(function()
                     if EterniumUI_Destroyed or not entry or entry.closed or entry.actionRunning then return end
                     entry.actionRunning = true
-                    EterniumUI_SafeUserCall(btnData.Callback)
+                    EterniumUI._Internal.EterniumUI_SafeUserCall(btnData.Callback)
                     destroyNotify("Action")
                 end)
             end
@@ -12166,8 +12167,8 @@ function EterniumUI:Notify(options)
             timer.BackgroundTransparency = 0.5
             timer.BorderSizePixel = 0
             timer.Parent = card
-            EterniumUI_AddRadius(timer, 1)
-            EterniumUI_Paint(function() timer.BackgroundColor3 = styleColor() end, holder)
+            EterniumUI._Internal.EterniumUI_AddRadius(timer, 1)
+            EterniumUI._Internal.EterniumUI_Paint(function() timer.BackgroundColor3 = styleColor() end, holder)
         end
         entry = { holder = holder, card = card }
         entry.resize = function(width)
@@ -12188,10 +12189,10 @@ function EterniumUI:Notify(options)
             if btnRow then btnRow.Position = UDim2.fromOffset(16, controlsY) end
             if timer then timer.Visible = not (automaticDuration and metrics.contentHeight > metrics.visibleHeight) end
         end
-        EterniumUI_BindLocaleRefresh(holder, function()
+        EterniumUI._Internal.EterniumUI_BindLocaleRefresh(holder, function()
             updateText()
             tl.Text, cl.Text = t, c
-            if inputBox then inputBox.PlaceholderText = options.InputPlaceholder and EterniumUI_TranslateText(options.InputPlaceholder) or EterniumUI_Locale.InputPlaceholder end
+            if inputBox then inputBox.PlaceholderText = options.InputPlaceholder and EterniumUI._Internal.EterniumUI_TranslateText(options.InputPlaceholder) or EterniumUI_Locale.InputPlaceholder end
             if submit then submit.Text = EterniumUI_Locale.Submit end
         end)
         entry.resize(EterniumUI_NOTIFY_WIDTH)
@@ -12211,15 +12212,15 @@ function EterniumUI:Notify(options)
                 end
                 if not closeNotified then
                     closeNotified = true
-                    EterniumUI_SafeUserCall(onClose, closeReason)
+                    EterniumUI._Internal.EterniumUI_SafeUserCall(onClose, closeReason)
                 end
                 if holder.Parent then
                     if EterniumUI_Destroyed then
                         holder:Destroy()
                     else
-                        EterniumUI_Animate(holder, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Size = UDim2.fromOffset(0, entry.height) }):Play()
+                        EterniumUI._Internal.EterniumUI_Animate(holder, TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Size = UDim2.fromOffset(0, entry.height) }):Play()
                         task.delay(0.22, function()
-                            EterniumUI_ClearPaintersFor(holder)
+                            EterniumUI._Internal.EterniumUI_ClearPaintersFor(holder)
                             for i = #EterniumUI_TransSurf, 1, -1 do
                                 local inst = EterniumUI_TransSurf[i]
                                 if inst == holder or inst:IsDescendantOf(holder) then EterniumUI_TransFactors[inst] = nil; table.remove(EterniumUI_TransSurf, i) end
@@ -12239,7 +12240,7 @@ function EterniumUI:Notify(options)
         end
         entry.destroy = destroyNotify
         holder.Size = UDim2.fromOffset(0, entry.height)
-        EterniumUI_Animate(holder, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(EterniumUI_NOTIFY_WIDTH, entry.height) }):Play()
+        EterniumUI._Internal.EterniumUI_Animate(holder, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(EterniumUI_NOTIFY_WIDTH, entry.height) }):Play()
         if timer then
             timerTween = TweenService:Create(timer, TweenInfo.new(d, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
             timerTween:Play()
@@ -12253,7 +12254,7 @@ function EterniumUI:Notify(options)
                 end
             end)
         end
-        EterniumUI_SafeUserCall(onOpen)
+        EterniumUI._Internal.EterniumUI_SafeUserCall(onOpen)
     end
 
     table.insert(EterniumUI_Notify.Queue, { render = render, height = measure().height, measure = measure })
@@ -12278,7 +12279,7 @@ function EterniumUI:CreateWindow(options)
     local EterniumUI_MinColumnWidth = math.clamp(tonumber(layoutOptions.MinColumnWidth) or 236, 180, 400)
     local EterniumUI_ColumnThreshold = EterniumUI_PagePadding * 2 + EterniumUI_ColumnGap + EterniumUI_MinColumnWidth * 2
     local searchEnabled = options.SearchEnabled ~= false and options.Search ~= false
-    local EterniumUI_PreviousCount, EterniumUI_PreviousError = EterniumUI_PrepareInstance(options.AllowMultiple == true)
+    local EterniumUI_PreviousCount, EterniumUI_PreviousError = EterniumUI._Internal.EterniumUI_PrepareInstance(options.AllowMultiple == true)
     if EterniumUI_PreviousError then
         error("[Eternium UI] Cannot create a window while previous cleanup is incomplete: " .. EterniumUI_PreviousError .. ". Retry after restoring access, or rejoin the server if the previous execution is stuck.", 2)
     end
@@ -12328,27 +12329,27 @@ function EterniumUI:CreateWindow(options)
         end
 
     end
-    local EterniumUI_KeyFile = EterniumUI_KeyFilePath(EterniumUI_ConfigId)
+    local EterniumUI_KeyFile = EterniumUI._Internal.EterniumUI_KeyFilePath(EterniumUI_ConfigId)
     local EterniumUI_KeyDuration = options.KeyDuration or 86400
-    EterniumUI_GlobalTransparency = EterniumUI_Clamp(options.Transparency or 0, 0, 0.9)
+    EterniumUI_GlobalTransparency = EterniumUI._Internal.EterniumUI_Clamp(options.Transparency or 0, 0, 0.9)
     local EterniumUI_AutoLoad = options.AutoLoad ~= false
     if options.NotifyPosition then
         EterniumUI_Notify.Position = options.NotifyPosition
         EterniumUI_Notify.UpdatePosition()
     end
-    EterniumUI_LoadLogo(options)
+    EterniumUI._Internal.EterniumUI_LoadLogo(options)
 
     if options.Discord and options.Discord.Enabled then
         local resolved = false
         local prompt = EterniumUI_Startup.ShowDiscordPrompt(options.Discord.Invite, function() resolved = true end)
         local start = tick()
         while not resolved and not EterniumUI_Destroyed and tick() - start < 30 do task.wait(0.1) end
-        if prompt and prompt.Parent then EterniumUI_CloseTransientGui(prompt) end
+        if prompt and prompt.Parent then EterniumUI._Internal.EterniumUI_CloseTransientGui(prompt) end
         if EterniumUI_Destroyed then return nil, "Library was destroyed" end
     end
     if options.KeySystem and options.KeySystem.Enabled then
         local keyOptions = { Title = options.KeySystem.Title, Subtitle = options.KeySystem.Subtitle, Note = options.KeySystem.Note, FileName = EterniumUI_KeyFile, Duration = EterniumUI_KeyDuration }
-        local savedKey = EterniumUI_LoadKey(EterniumUI_KeyFile)
+        local savedKey = EterniumUI._Internal.EterniumUI_LoadKey(EterniumUI_KeyFile)
         if EterniumUI_Destroyed then return nil, "Library was destroyed" end
         local savedKeyValid = savedKey and EterniumUI_Startup.ValidateCachedKey(savedKey, options.KeySystem.validator)
         if EterniumUI_Destroyed then return nil, "Library was destroyed" end
@@ -12357,7 +12358,7 @@ function EterniumUI:CreateWindow(options)
             local prompt = EterniumUI_Startup.ShowKeyScreen(keyOptions, options.KeySystem.validator, function(s) success = s; resolved = true end)
             local start = tick()
             while not resolved and not EterniumUI_Destroyed and tick() - start < 30 do task.wait(0.1) end
-            if prompt and prompt.Parent then EterniumUI_CloseTransientGui(prompt) end
+            if prompt and prompt.Parent then EterniumUI._Internal.EterniumUI_CloseTransientGui(prompt) end
             if EterniumUI_Destroyed then return nil, "Library was destroyed" end
             if not success then
                 EterniumUI:Notify({ Title = "Eternium UI", _ContentKey = "AccessDenied", Style = "Error", Duration = 3 })
@@ -12389,7 +12390,7 @@ function EterniumUI:CreateWindow(options)
 
     function EterniumUI_Window:SetAccent(color)
         if EterniumUI_Destroyed then return false, "Window was destroyed" end
-        return EterniumUI_SetAccentColor(color)
+        return EterniumUI._Internal.EterniumUI_SetAccentColor(color)
     end
 
     function EterniumUI_Window:SetReducedMotion(enabled)
@@ -12447,7 +12448,7 @@ function EterniumUI:CreateWindow(options)
                 if el.Id == "_minimize_key" and key then EterniumUI_MinKey = key end
             elseif el.Type == "multi" or el.Type == "range" then
                 if type(value) ~= "table" then error("expected an array") end
-                el:Set(EterniumUI_Copy(value), false)
+                el:Set(EterniumUI._Internal.EterniumUI_Copy(value), false)
             elseif el.Type == "toggle" then
                 if type(value) ~= "boolean" then error("expected a boolean") end
                 el:Set(value, false)
@@ -12482,7 +12483,7 @@ function EterniumUI:CreateWindow(options)
 
     local function EterniumUI_ApplyConfigData(data, isAutoLoad)
         if type(data) ~= "table" then return false end
-        EterniumUI_UpgradeMinimizeKey(data)
+        EterniumUI._Internal.EterniumUI_UpgradeMinimizeKey(data)
         local ignored = 0
         if not isAutoLoad then
             for key in pairs(data) do
@@ -12491,10 +12492,10 @@ function EterniumUI:CreateWindow(options)
         end
         if type(data._meta) == "table" then
             local meta = data._meta
-            if type(meta.theme) == "string" then EterniumUI_ApplyThemeAndRepaint(meta.theme) end
+            if type(meta.theme) == "string" then EterniumUI._Internal.EterniumUI_ApplyThemeAndRepaint(meta.theme) end
             if meta.accentMode == "theme" then
                 local theme = EterniumUI_Themes[EterniumUI_CurrentThemeName] or EterniumUI_Themes.Default
-                EterniumUI_SetAccentColor(theme.Accent, true)
+                EterniumUI._Internal.EterniumUI_SetAccentColor(theme.Accent, true)
             elseif type(meta.accent) == "table" then
                 local r, g, b = tonumber(meta.accent[1]), tonumber(meta.accent[2]), tonumber(meta.accent[3])
                 if r and g and b and r == r and g == g and b == b then
@@ -12509,12 +12510,12 @@ function EterniumUI:CreateWindow(options)
                             index = index + 1
                             key = "legacyAccent" .. tostring(index)
                         end
-                        meta[key] = EterniumUI_Copy(meta.accent)
+                        meta[key] = EterniumUI._Internal.EterniumUI_Copy(meta.accent)
                     else
                         local color = Color3.fromRGB(math.clamp(r, 0, 255), math.clamp(g, 0, 255), math.clamp(b, 0, 255))
                         local theme = EterniumUI_Themes[EterniumUI_CurrentThemeName]
-                        local useThemeAccent = meta.accentMode == nil and type(meta.theme) == "string" and theme and EterniumUI_ColorsEqual(color, theme.Accent)
-                        EterniumUI_SetAccentColor(color, useThemeAccent)
+                        local useThemeAccent = meta.accentMode == nil and type(meta.theme) == "string" and theme and EterniumUI._Internal.EterniumUI_ColorsEqual(color, theme.Accent)
+                        EterniumUI._Internal.EterniumUI_SetAccentColor(color, useThemeAccent)
                     end
                 end
             end
@@ -12531,16 +12532,16 @@ function EterniumUI:CreateWindow(options)
             if type(meta.searchScope) == "string" and EterniumUI_Window.SetSearchScope then EterniumUI_Window:SetSearchScope(meta.searchScope, true) end
             if meta.minimizeMode == "fade" or meta.minimizeMode == "shrink" then EterniumUI_Window:SetMinimizeMode(meta.minimizeMode) end
             if type(meta.windowSize) == "table" and EterniumUI_Window.Frame then
-                local usable = EterniumUI_ViewportUsable()
+                local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
                 local scale = EterniumUI_Window.Frame:GetAttribute("EterniumUI_Scale") or 1
-                local margin = EterniumUI_AutoViewportScale(usable) < 1 and EterniumUI_ViewportMargin(usable, EterniumUI_Window.Frame) or 8
+                local margin = EterniumUI._Internal.EterniumUI_AutoViewportScale(usable) < 1 and EterniumUI._Internal.EterniumUI_ViewportMargin(usable, EterniumUI_Window.Frame) or 8
                 local maxW, maxH = math.max(1, (usable.X - margin) / scale), math.max(1, (usable.Y - margin) / scale)
                 local autoScale = EterniumUI_Window._layoutAutoScale or 1
                 local widthFactor = meta.windowSizeVersion ~= 2 and autoScale < 1 and 0.95 or 1
                 local savedW, savedH = tonumber(meta.windowSize[1]) or 660, tonumber(meta.windowSize[2]) or 470
                 if savedW ~= savedW or math.abs(savedW) == math.huge then savedW = 660 end
                 if savedH ~= savedH or math.abs(savedH) == math.huge then savedH = 470 end
-                local minW, minH = EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.X, maxW), EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.Y, maxH)
+                local minW, minH = EterniumUI._Internal.EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.X, maxW), EterniumUI._Internal.EterniumUI_ResponsiveMinimum(EterniumUI_MIN_SIZE.Y, maxH)
                 local wantedW = math.max(minW, math.min(32768, savedW * widthFactor / autoScale))
                 local wantedH = math.max(minH, math.min(32768, savedH / autoScale))
                 local w, h = math.min(wantedW, maxW), math.min(wantedH, maxH)
@@ -12583,7 +12584,7 @@ function EterniumUI:CreateWindow(options)
                                     position.X.Scale, position.X.Offset + delta.X,
                                     position.Y.Scale, position.Y.Offset + delta.Y
                                 )
-                                EterniumUI_ClampToViewport(frame)
+                                EterniumUI._Internal.EterniumUI_ClampToViewport(frame)
                             end
                         end
                         task.wait(0.2)
@@ -12637,9 +12638,9 @@ function EterniumUI:CreateWindow(options)
             frame:SetAttribute("EterniumUI_Moved", true)
         end
         frame.BackgroundTransparency = 1
-        EterniumUI_AddStroke(frame, EterniumUI_Theme.Border)
-        EterniumUI_AddRadius(frame, "Window")
-        EterniumUI_Paint(function() frame.BackgroundColor3 = EterniumUI_Theme.Background end)
+        EterniumUI._Internal.EterniumUI_AddStroke(frame, EterniumUI_Theme.Border)
+        EterniumUI._Internal.EterniumUI_AddRadius(frame, "Window")
+        EterniumUI._Internal.EterniumUI_Paint(function() frame.BackgroundColor3 = EterniumUI_Theme.Background end)
 
         local titleSurface = Instance.new("Frame")
         titleSurface.Name = "EterniumUI_TitleSurface"
@@ -12666,7 +12667,7 @@ function EterniumUI:CreateWindow(options)
             if frame:GetAttribute("EterniumUI_ShrinkBusy") then frame.BackgroundTransparency = transparency end
         end
         paintWindowGlass()
-        EterniumUI_Paint(paintWindowGlass, frame)
+        EterniumUI._Internal.EterniumUI_Paint(paintWindowGlass, frame)
 
         local EterniumUI_BaseSize = Vector2.new(EterniumUI_Size.X.Offset > 0 and EterniumUI_Size.X.Offset or 760, EterniumUI_Size.Y.Offset > 0 and EterniumUI_Size.Y.Offset or 500)
         local windowInteraction = {}
@@ -12676,8 +12677,8 @@ function EterniumUI:CreateWindow(options)
         local function onViewportChanged()
             if not frame.Parent then return end
             if windowInteraction.cancel then windowInteraction.cancel() end
-            local usable = EterniumUI_ViewportUsable()
-            local autoScale = EterniumUI_AutoViewportScale(usable)
+            local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
+            local autoScale = EterniumUI._Internal.EterniumUI_AutoViewportScale(usable)
             EterniumUI_Window._layoutAutoScale = autoScale
             if EterniumUI_Window.Minimized and EterniumUI_Window.MinimizeMode == "shrink" and EterniumUI_Window._resizeShrinkForViewport then
                 local scale = EterniumUI_Window.UIScale * autoScale
@@ -12687,11 +12688,11 @@ function EterniumUI:CreateWindow(options)
                 EterniumUI_Window._resizeShrinkForViewport()
             else
                 if not EterniumUI_Window.Minimized and EterniumUI_Window._finishShrink then EterniumUI_Window._finishShrink() end
-                EterniumUI_ApplyResponsiveScale(frame, EterniumUI_BaseSize)
+                EterniumUI._Internal.EterniumUI_ApplyResponsiveScale(frame, EterniumUI_BaseSize)
             end
             EterniumUI_Notify.UpdatePosition()
             local previous = EterniumUI_Window._compact
-            EterniumUI_Window._mobile = EterniumUI_MobileViewport(usable)
+            EterniumUI_Window._mobile = EterniumUI._Internal.EterniumUI_MobileViewport(usable)
             local scale = tonumber(frame:GetAttribute("EterniumUI_Scale")) or EterniumUI_Window.UIScale
             EterniumUI_Window._compact = usable.X / scale < 700 or frame.Size.X.Offset < 560
             if updateResponsiveLayout then
@@ -12700,14 +12701,14 @@ function EterniumUI:CreateWindow(options)
                 end
                 updateResponsiveLayout()
             end
-            if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.windowFrame == frame then EterniumUI_CloseDropdown() end
+            if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.windowFrame == frame then EterniumUI._Internal.EterniumUI_CloseDropdown() end
             local clampWindow = frame:GetAttribute("EterniumUI_Moved") or (EterniumUI_Window.Minimized and EterniumUI_Window.MinimizeMode == "shrink")
             if (clampWindow or fab) and not clampQueued then
                 clampQueued = true
                 task.defer(function()
                     clampQueued = false
-                    if frame.Parent and (frame:GetAttribute("EterniumUI_Moved") or (EterniumUI_Window.Minimized and EterniumUI_Window.MinimizeMode == "shrink")) then EterniumUI_ClampToViewport(frame) end
-                    if fab and fab.Parent then EterniumUI_ClampToViewport(fab) end
+                    if frame.Parent and (frame:GetAttribute("EterniumUI_Moved") or (EterniumUI_Window.Minimized and EterniumUI_Window.MinimizeMode == "shrink")) then EterniumUI._Internal.EterniumUI_ClampToViewport(frame) end
+                    if fab and fab.Parent then EterniumUI._Internal.EterniumUI_ClampToViewport(fab) end
                 end)
             end
         end
@@ -12764,7 +12765,7 @@ function EterniumUI:CreateWindow(options)
             EterniumUI_ScaleConns[conn] = true
         end)
         frame.GroupTransparency = 1
-        EterniumUI_Animate(frame, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
+        EterniumUI._Internal.EterniumUI_Animate(frame, TweenInfo.new(0.25, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
 
         local titlebar = Instance.new("Frame")
         titlebar.Size = UDim2.new(1, 0, 0, EterniumUI_TITLEBAR_HEIGHT)
@@ -12779,8 +12780,8 @@ function EterniumUI:CreateWindow(options)
         tline.BackgroundColor3 = EterniumUI_Theme.Border
         tline.BorderSizePixel = 0
         tline.Parent = titlebar
-        EterniumUI_RegTrans(tline, 1)
-        EterniumUI_Paint(function() tline.BackgroundColor3 = EterniumUI_Theme.Border end)
+        EterniumUI._Internal.EterniumUI_RegTrans(tline, 1)
+        EterniumUI._Internal.EterniumUI_Paint(function() tline.BackgroundColor3 = EterniumUI_Theme.Border end)
 
         local tholder = Instance.new("Frame")
         tholder.BackgroundTransparency = 1
@@ -12793,30 +12794,30 @@ function EterniumUI:CreateWindow(options)
         tlabel.BackgroundTransparency = 1
         tlabel.Position = UDim2.fromOffset(0, 7)
         tlabel.Size = UDim2.new(1, 0, 0, 20)
-        tlabel.Text = EterniumUI_TranslateText(EterniumUI_Name)
+        tlabel.Text = EterniumUI._Internal.EterniumUI_TranslateText(EterniumUI_Name)
         tlabel.Font = EterniumUI_Brand.FontMedium
         tlabel.TextSize = 15
         tlabel.TextColor3 = EterniumUI_Theme.Text
         tlabel.TextXAlignment = Enum.TextXAlignment.Left
         tlabel.TextTruncate = Enum.TextTruncate.AtEnd
         tlabel.Parent = tholder
-        EterniumUI_BindText(tlabel, "Text", EterniumUI_Name, frame)
-        EterniumUI_Paint(function() tlabel.TextColor3 = EterniumUI_Theme.Text end, tlabel)
+        EterniumUI._Internal.EterniumUI_BindText(tlabel, "Text", EterniumUI_Name, frame)
+        EterniumUI._Internal.EterniumUI_Paint(function() tlabel.TextColor3 = EterniumUI_Theme.Text end, tlabel)
 
         local slabel = Instance.new("TextLabel")
         slabel.Name = "EterniumUI_TitleSubtitle"
         slabel.Position = UDim2.fromOffset(16, 29)
         slabel.Size = UDim2.new(0.4, -16, 0, 15)
         slabel.BackgroundTransparency = 1
-        slabel.Text = EterniumUI_TranslateText(EterniumUI_SubTitle)
+        slabel.Text = EterniumUI._Internal.EterniumUI_TranslateText(EterniumUI_SubTitle)
         slabel.Font = EterniumUI_Brand.FontBody
         slabel.TextSize = 12
         slabel.TextColor3 = EterniumUI_Theme.TextDim
         slabel.TextXAlignment = Enum.TextXAlignment.Left
         slabel.TextTruncate = Enum.TextTruncate.AtEnd
         slabel.Parent = titlebar
-        EterniumUI_BindText(slabel, "Text", EterniumUI_SubTitle, frame)
-        EterniumUI_Paint(function() slabel.TextColor3 = EterniumUI_Theme.TextDim end, slabel)
+        EterniumUI._Internal.EterniumUI_BindText(slabel, "Text", EterniumUI_SubTitle, frame)
+        EterniumUI._Internal.EterniumUI_Paint(function() slabel.TextColor3 = EterniumUI_Theme.TextDim end, slabel)
 
         local titleVersion = Instance.new("TextLabel")
         titleVersion.Name = "EterniumUI_TitleVersion"
@@ -12829,7 +12830,7 @@ function EterniumUI:CreateWindow(options)
         titleVersion.TextSize = 10
         titleVersion.TextColor3 = EterniumUI_Theme.TextDim
         titleVersion.Parent = titlebar
-        EterniumUI_Paint(function() titleVersion.TextColor3 = EterniumUI_Theme.TextDim end, titleVersion)
+        EterniumUI._Internal.EterniumUI_Paint(function() titleVersion.TextColor3 = EterniumUI_Theme.TextDim end, titleVersion)
         local mobileTabTitle = Instance.new("TextLabel")
         mobileTabTitle.Name = "EterniumUI_CompactTabTitle"
         mobileTabTitle.BackgroundTransparency = 1
@@ -12851,8 +12852,8 @@ function EterniumUI:CreateWindow(options)
         mobileTitleDivider.Active = false
         mobileTitleDivider.Visible = false
         mobileTitleDivider.Parent = titlebar
-        EterniumUI_RegTrans(mobileTitleDivider, 1)
-        EterniumUI_Paint(function()
+        EterniumUI._Internal.EterniumUI_RegTrans(mobileTitleDivider, 1)
+        EterniumUI._Internal.EterniumUI_Paint(function()
             mobileTabTitle.TextColor3 = EterniumUI_Theme.Text
             mobileTitleDivider.BackgroundColor3 = EterniumUI_Theme.Border
         end, titlebar)
@@ -12864,7 +12865,7 @@ function EterniumUI:CreateWindow(options)
             local showVersion = width >= 420 and not shrinking
             local right = math.max(16, width - controlsWidth - (showVersion and 64 or 0))
             local available = math.max(0, right - 16)
-            local showSubtitle = width >= 220 and EterniumUI_TranslateText(EterniumUI_SubTitle) ~= "" and not shrinking
+            local showSubtitle = width >= 220 and EterniumUI._Internal.EterniumUI_TranslateText(EterniumUI_SubTitle) ~= "" and not shrinking
             tholder.Position = UDim2.fromOffset(16, 0)
             tholder.Size = UDim2.fromOffset(available, EterniumUI_TITLEBAR_HEIGHT)
             tlabel.Position = UDim2.fromOffset(0, showSubtitle and 7 or 0)
@@ -12880,7 +12881,7 @@ function EterniumUI:CreateWindow(options)
             mobileTitleDivider.Visible = false
             mobileTabTitle.Visible = false
         end
-        EterniumUI_BindLocaleRefresh(slabel, updateTitleVersion)
+        EterniumUI._Internal.EterniumUI_BindLocaleRefresh(slabel, updateTitleVersion)
         updateTitleVersion()
 
         local exitbtn = Instance.new("TextButton")
@@ -12896,9 +12897,9 @@ function EterniumUI:CreateWindow(options)
         exitbtn.TextColor3 = EterniumUI_Theme.TextDim
         exitbtn.AutoButtonColor = false
         exitbtn.Parent = titlebar
-        EterniumUI_AddRadius(exitbtn, 6)
+        EterniumUI._Internal.EterniumUI_AddRadius(exitbtn, 6)
         local exitHovered = false
-        EterniumUI_Paint(function()
+        EterniumUI._Internal.EterniumUI_Paint(function()
             exitbtn.BackgroundColor3 = EterniumUI_Theme.CardHover
             exitbtn.TextColor3 = exitHovered and EterniumUI_Theme.Error or EterniumUI_Theme.TextDim
         end, exitbtn)
@@ -12912,7 +12913,7 @@ function EterniumUI:CreateWindow(options)
         minbtn.Text = ""
         minbtn.AutoButtonColor = false
         minbtn.Parent = titlebar
-        EterniumUI_AddRadius(minbtn, 6)
+        EterniumUI._Internal.EterniumUI_AddRadius(minbtn, 6)
         local minicon = Instance.new("Frame")
         minicon.Name = "EterniumUI_MinimizeGlyph"
         minicon.Size = UDim2.fromOffset(16, 2)
@@ -12922,9 +12923,9 @@ function EterniumUI:CreateWindow(options)
         minicon.BorderSizePixel = 0
         minicon.Active = false
         minicon.Parent = minbtn
-        EterniumUI_AddRadius(minicon, 1)
+        EterniumUI._Internal.EterniumUI_AddRadius(minicon, 1)
         local minHovered, minIconTween = false, nil
-        EterniumUI_Paint(function()
+        EterniumUI._Internal.EterniumUI_Paint(function()
             if minIconTween then pcall(function() minIconTween:Cancel() end); minIconTween = nil end
             minbtn.BackgroundColor3 = EterniumUI_Theme.CardHover
             minicon.BackgroundColor3 = minHovered and EterniumUI_Theme.Text or EterniumUI_Theme.TextDim
@@ -12959,7 +12960,7 @@ function EterniumUI:CreateWindow(options)
         glass.Parent = sidebar
         local paintGlass
         do
-            EterniumUI_AddRadius(glass, 12)
+            EterniumUI._Internal.EterniumUI_AddRadius(glass, 12)
             local glassGradient = Instance.new("UIGradient")
             glassGradient.Name = "EterniumUI_DockGlassGradient"
             glassGradient.Rotation = 90
@@ -12976,7 +12977,7 @@ function EterniumUI:CreateWindow(options)
             end
         end
         paintGlass()
-        EterniumUI_Paint(paintGlass, glass)
+        EterniumUI._Internal.EterniumUI_Paint(paintGlass, glass)
 
         local tabsContainer = Instance.new("ScrollingFrame")
         tabsContainer.Name = "EterniumUI_DockTabs"
@@ -13012,14 +13013,14 @@ function EterniumUI:CreateWindow(options)
             button.AutoButtonColor = false
             button.ZIndex = 23
             button.Parent = sidebar
-            EterniumUI_AddRadius(button, 12)
+            EterniumUI._Internal.EterniumUI_AddRadius(button, 12)
             return button
         end
         local dockLeft = dockButton("EterniumUI_DockLeft", "‹")
         local dockRight = dockButton("EterniumUI_DockRight", "›")
         local dockMore = dockButton("EterniumUI_DockMore", "•••")
         dockMore.TextSize = 15
-        EterniumUI_Paint(function()
+        EterniumUI._Internal.EterniumUI_Paint(function()
             for _, button in ipairs({ dockLeft, dockRight, dockMore }) do
                 button.BackgroundColor3 = EterniumUI_Theme.CardHover
                 button.TextColor3 = EterniumUI_DockMuted()
@@ -13027,10 +13028,10 @@ function EterniumUI:CreateWindow(options)
         end, sidebar)
         for _, button in ipairs({ dockLeft, dockRight, dockMore }) do
             button.MouseEnter:Connect(function()
-                EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.55, TextColor3 = EterniumUI_Theme.Text }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.55, TextColor3 = EterniumUI_Theme.Text }):Play()
             end)
             button.MouseLeave:Connect(function()
-                EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_DockMuted() }):Play()
+                EterniumUI._Internal.EterniumUI_Animate(button, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_DockMuted() }):Play()
             end)
         end
 
@@ -13052,8 +13053,8 @@ function EterniumUI:CreateWindow(options)
         userAvatar.BorderSizePixel = 0
         userAvatar.ClipsDescendants = true
         userAvatar.Parent = userCard
-        EterniumUI_AddRadius(userAvatar, 17)
-        EterniumUI_RegTrans(userAvatar)
+        EterniumUI._Internal.EterniumUI_AddRadius(userAvatar, 17)
+        EterniumUI._Internal.EterniumUI_RegTrans(userAvatar)
 
         local userInitial = Instance.new("TextLabel")
         userInitial.Name = "EterniumUI_UserInitial"
@@ -13072,7 +13073,7 @@ function EterniumUI:CreateWindow(options)
         userImage.Image = ""
         userImage.ScaleType = Enum.ScaleType.Crop
         userImage.Parent = userAvatar
-        EterniumUI_AddRadius(userImage, 17)
+        EterniumUI._Internal.EterniumUI_AddRadius(userImage, 17)
         local function syncUserImage()
             userInitial.Visible = userImage.Image == "" or not userImage.IsLoaded
         end
@@ -13126,9 +13127,9 @@ function EterniumUI:CreateWindow(options)
         end
         updateUser()
         pcall(function()
-            if playerService then EterniumUI_Connect(userCard, playerService:GetPropertyChangedSignal("LocalPlayer"), updateUser) end
+            if playerService then EterniumUI._Internal.EterniumUI_Connect(userCard, playerService:GetPropertyChangedSignal("LocalPlayer"), updateUser) end
         end)
-        EterniumUI_Paint(function()
+        EterniumUI._Internal.EterniumUI_Paint(function()
             userAvatar.BackgroundColor3 = EterniumUI_Theme.CardHover
             userInitial.TextColor3 = EterniumUI_Theme.Text
             displayName.TextColor3 = EterniumUI_Theme.Text
@@ -13170,9 +13171,9 @@ function EterniumUI:CreateWindow(options)
         dockPanel.Visible = false
         dockPanel.ZIndex = 15
         dockPanel.Parent = frame
-        EterniumUI_AddRadius(dockPanel, 14)
-        EterniumUI_AddStroke(dockPanel, EterniumUI_Theme.Border)
-        EterniumUI_RegTrans(dockPanel, 0.35)
+        EterniumUI._Internal.EterniumUI_AddRadius(dockPanel, 14)
+        EterniumUI._Internal.EterniumUI_AddStroke(dockPanel, EterniumUI_Theme.Border)
+        EterniumUI._Internal.EterniumUI_RegTrans(dockPanel, 0.35)
 
         local dockPanelTitle = Instance.new("TextLabel")
         dockPanelTitle.Name = "EterniumUI_DockPanelTitle"
@@ -13212,8 +13213,8 @@ function EterniumUI:CreateWindow(options)
         dockSearchSurface.BorderSizePixel = 0
         dockSearchSurface.ZIndex = 16
         dockSearchSurface.Parent = dockPanel
-        EterniumUI_AddRadius(dockSearchSurface, 8)
-        EterniumUI_RegTrans(dockSearchSurface, 0.3)
+        EterniumUI._Internal.EterniumUI_AddRadius(dockSearchSurface, 8)
+        EterniumUI._Internal.EterniumUI_RegTrans(dockSearchSurface, 0.3)
         local dockSearch = Instance.new("TextBox")
         dockSearch.Name = "EterniumUI_DockSearch"
         dockSearch.Position = UDim2.fromOffset(12, 0)
@@ -13272,7 +13273,7 @@ function EterniumUI:CreateWindow(options)
         dockEmpty.Visible = false
         dockEmpty.ZIndex = 17
         dockEmpty.Parent = dockPanel
-        EterniumUI_Paint(function()
+        EterniumUI._Internal.EterniumUI_Paint(function()
             dockPanel.BackgroundColor3 = EterniumUI_Theme.Card
             dockPanelTitle.TextColor3 = EterniumUI_Theme.Text
             dockClose.TextColor3 = EterniumUI_Theme.TextDim
@@ -13296,7 +13297,7 @@ function EterniumUI:CreateWindow(options)
             data.DockTweens = data.DockTweens or {}
             local previous = data.DockTweens[key]
             if previous then pcall(function() previous:Cancel() end) end
-            local tween = EterniumUI_Animate(target, info, properties)
+            local tween = EterniumUI._Internal.EterniumUI_Animate(target, info, properties)
             data.DockTweens[key] = tween
             tween.Completed:Connect(function()
                 if data.DockTweens and data.DockTweens[key] == tween then data.DockTweens[key] = nil end
@@ -13304,7 +13305,7 @@ function EterniumUI:CreateWindow(options)
             tween:Play()
         end
         local function updateDockListFilter()
-            local query = EterniumUI_SearchText(dockSearch.Text):gsub("^%s+", ""):gsub("%s+$", "")
+            local query = EterniumUI._Internal.EterniumUI_SearchText(dockSearch.Text):gsub("^%s+", ""):gsub("%s+$", "")
             local count = 0
             for _, data in ipairs(registry) do
                 local matches = query == "" or (data.DockSearchText or ""):find(query, 1, true) ~= nil
@@ -13319,7 +13320,7 @@ function EterniumUI:CreateWindow(options)
             dockList.CanvasPosition = Vector2.new(0, 0)
             updateDockListFilter()
         end)
-        EterniumUI_BindLocaleRefresh(dockPanel, function()
+        EterniumUI._Internal.EterniumUI_BindLocaleRefresh(dockPanel, function()
             dockPanelTitle.Text = EterniumUI_Locale.AllTabs
             dockSearch.PlaceholderText = EterniumUI_Locale.SearchTabs
             dockEmpty.Text = EterniumUI_Locale.NoTabs
@@ -13515,7 +13516,7 @@ function EterniumUI:CreateWindow(options)
                     button.TextTruncate = Enum.TextTruncate.AtEnd
                     button.AutoButtonColor = false
                     button.Parent = globalResults
-                    EterniumUI_AddRadius(button, 6)
+                    EterniumUI._Internal.EterniumUI_AddRadius(button, 6)
                     local pad = Instance.new("UIPadding")
                     pad.PaddingLeft = UDim.new(0, 10)
                     pad.PaddingRight = UDim.new(0, 10)
@@ -13603,7 +13604,7 @@ function EterniumUI:CreateWindow(options)
         local function applySearch(resetScroll)
             if EterniumUI_Destroyed or not frame.Parent then return end
             if resetScroll then table.clear(searchScrollPositions) end
-            local query = EterniumUI_SearchText(searchValue):gsub("^%s+", ""):gsub("%s+$", "")
+            local query = EterniumUI._Internal.EterniumUI_SearchText(searchValue):gsub("^%s+", ""):gsub("%s+$", "")
             local useGlobal = searchGlobal and query ~= "" and globalResults ~= nil
             local count
             if useGlobal then
@@ -13656,7 +13657,7 @@ function EterniumUI:CreateWindow(options)
             pageHeading.TextXAlignment = Enum.TextXAlignment.Left
             pageHeading.TextTruncate = Enum.TextTruncate.AtEnd
             pageHeading.Parent = content
-            EterniumUI_Paint(function() pageHeading.TextColor3 = EterniumUI_Theme.Text end, content)
+            EterniumUI._Internal.EterniumUI_Paint(function() pageHeading.TextColor3 = EterniumUI_Theme.Text end, content)
 
             local compactSearchRing, compactSearchHandle
             if searchEnabled then
@@ -13675,7 +13676,7 @@ function EterniumUI:CreateWindow(options)
                 compactSearchToggle.Active = true
                 compactSearchToggle.Visible = false
                 compactSearchToggle.Parent = titlebar
-                EterniumUI_AddRadius(compactSearchToggle, "Theme")
+                EterniumUI._Internal.EterniumUI_AddRadius(compactSearchToggle, "Theme")
 
                 compactSearchRing = Instance.new("Frame")
                 compactSearchRing.Name = "EterniumUI_SearchToggleRing"
@@ -13686,7 +13687,7 @@ function EterniumUI:CreateWindow(options)
                 compactSearchRing.Active = false
                 compactSearchRing.BorderSizePixel = 0
                 compactSearchRing.Parent = compactSearchToggle
-                EterniumUI_AddRadius(compactSearchRing, 7)
+                EterniumUI._Internal.EterniumUI_AddRadius(compactSearchRing, 7)
                 local compactSearchStroke = Instance.new("UIStroke")
                 compactSearchStroke.Thickness = 1.5
                 compactSearchStroke.Color = EterniumUI_Theme.TextDim
@@ -13701,7 +13702,7 @@ function EterniumUI:CreateWindow(options)
                 compactSearchHandle.Active = false
                 compactSearchHandle.BorderSizePixel = 0
                 compactSearchHandle.Parent = compactSearchToggle
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     compactSearchToggle.BackgroundColor3 = EterniumUI_Theme.CardHover
                     compactSearchToggle.TextColor3 = EterniumUI_Theme.TextDim
                     compactSearchStroke.Color = EterniumUI_Theme.TextDim
@@ -13731,14 +13732,14 @@ function EterniumUI:CreateWindow(options)
                 searchBar.BackgroundColor3 = EterniumUI_Theme.Card
                 searchBar.BorderSizePixel = 0
                 searchBar.Parent = content
-                EterniumUI_AddRadius(searchBar, "Theme")
+                EterniumUI._Internal.EterniumUI_AddRadius(searchBar, "Theme")
                 local searchFocused, searchStroke = false, nil
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     if searchStroke then searchStroke.Color = searchFocused and EterniumUI_Theme.Accent or EterniumUI_Theme.Border end
                 end, searchBar)
-                searchStroke = EterniumUI_AddStroke(searchBar, EterniumUI_Theme.Border)
-                EterniumUI_RegTrans(searchBar)
-                local searchIcon = EterniumUI_CreateIcon(searchBar, "search", 14)
+                searchStroke = EterniumUI._Internal.EterniumUI_AddStroke(searchBar, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_RegTrans(searchBar)
+                local searchIcon = EterniumUI._Internal.EterniumUI_CreateIcon(searchBar, "search", 14)
                 searchIcon.Name = "EterniumUI_SearchIcon"
                 searchIcon.Position = UDim2.fromOffset(10, 10)
                 searchIcon.ImageColor3 = EterniumUI_Theme.TextDim
@@ -13759,13 +13760,13 @@ function EterniumUI:CreateWindow(options)
                 searchBox.Parent = searchBar
                 searchBox.Focused:Connect(function()
                     searchFocused = true
-                    EterniumUI_Animate(searchStroke, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Accent }):Play()
-                    EterniumUI_Animate(searchIcon, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.Accent }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(searchStroke, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Accent }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(searchIcon, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.Accent }):Play()
                 end)
                 searchBox.FocusLost:Connect(function()
                     searchFocused = false
-                    EterniumUI_Animate(searchStroke, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play()
-                    EterniumUI_Animate(searchIcon, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.TextDim }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(searchStroke, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(searchIcon, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.TextDim }):Play()
                 end)
                 local clear = Instance.new("TextButton")
                 clear.Name = "EterniumUI_SearchClear"
@@ -13871,7 +13872,7 @@ function EterniumUI:CreateWindow(options)
                 resultsPadding.PaddingRight = UDim.new(0, EterniumUI_PagePadding)
                 resultsPadding.Parent = globalResults
                 canvasManager:Register(globalResults, resultsLayout, resultsPadding)
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     globalResults.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover
                     for _, child in ipairs(globalResults:GetChildren()) do
                         if child:GetAttribute("EterniumUI_GlobalEntry") then
@@ -13884,7 +13885,7 @@ function EterniumUI:CreateWindow(options)
                         end
                     end
                 end, globalResults)
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     searchBar.BackgroundColor3 = EterniumUI_Theme.Card
                     searchIcon.ImageColor3 = searchFocused and EterniumUI_Theme.Accent or EterniumUI_Theme.TextDim
                     searchBox.TextColor3 = EterniumUI_Theme.Text
@@ -13893,7 +13894,7 @@ function EterniumUI:CreateWindow(options)
                     updateScopeText()
                     searchEmpty.TextColor3 = EterniumUI_Theme.TextDim
                 end, searchBar)
-                EterniumUI_OnLocaleChange(function()
+                EterniumUI._Internal.EterniumUI_OnLocaleChange(function()
                     if searchBox.Parent then updateScopeText() end
                     if searchEmpty.Parent then searchEmpty.Text = EterniumUI_Locale.SearchEmpty end
                     queueSearch()
@@ -13906,7 +13907,7 @@ function EterniumUI:CreateWindow(options)
                         if updateSearchLayout then updateSearchLayout(EterniumUI_Window._compact) end
                     end
                     updateSearchControls()
-                    EterniumUI_CloseDropdown()
+                    EterniumUI._Internal.EterniumUI_CloseDropdown()
                     applySearch(true)
                 end)
                 clear.Activated:Connect(function() searchBox.Text = "" end)
@@ -14037,7 +14038,7 @@ function EterniumUI:CreateWindow(options)
                 if updateSearchLayout then updateSearchLayout(self._compact) end
             end
             if updateSearchControls then updateSearchControls() end
-            EterniumUI_CloseDropdown()
+            EterniumUI._Internal.EterniumUI_CloseDropdown()
             applySearch(true)
         end
         function EterniumUI_Window:GetSearch() return searchValue end
@@ -14237,7 +14238,7 @@ function EterniumUI:CreateWindow(options)
         end)
 
         local function updateSidebarTab(data)
-            local hasIcon = EterniumUI_HasIcon(data.Icon)
+            local hasIcon = EterniumUI._Internal.EterniumUI_HasIcon(data.Icon)
             local buttonWidth = data.DockWidth or data.Button.Size.X.Offset
             local showIcon = hasIcon and buttonWidth >= 40 + sidebarTextSize
             data.IconInitial.Visible = false
@@ -14256,7 +14257,7 @@ function EterniumUI:CreateWindow(options)
             data.Label.TextXAlignment = Enum.TextXAlignment.Center
         end
         local function measureDockTab(data, touchTarget)
-            local hasIcon = EterniumUI_HasIcon(data.Icon)
+            local hasIcon = EterniumUI._Internal.EterniumUI_HasIcon(data.Icon)
             local mobile = EterniumUI_Window._mobile == true
             local minimum = mobile and touchTarget or 78
             local padding = mobile and (hasIcon and 40 or 16) or (hasIcon and 44 or 28)
@@ -14413,7 +14414,7 @@ function EterniumUI:CreateWindow(options)
             if open and self.Minimized then return false, "Window is minimized" end
             if self._sidebarOpen == open then return true end
             self._sidebarOpen = open
-            EterniumUI_CloseDropdown()
+            EterniumUI._Internal.EterniumUI_CloseDropdown()
             if not open and UserInputService:GetFocusedTextBox() == dockSearch then dockSearch:ReleaseFocus() end
             if not open and dockSearch.Text ~= "" then dockSearch.Text = "" end
             dockPanel.Visible = open
@@ -14423,7 +14424,7 @@ function EterniumUI:CreateWindow(options)
             return true
         end
         dockMore.Activated:Connect(function() EterniumUI_Window:SetSidebarCollapsed(EterniumUI_Window._sidebarOpen, true) end)
-        EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input)
+        EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input)
             if input.KeyCode == Enum.KeyCode.Escape and EterniumUI_Window._sidebarOpen then EterniumUI_Window:SetSidebarCollapsed(true, true) end
         end)
         updateResponsiveLayout()
@@ -14431,13 +14432,13 @@ function EterniumUI:CreateWindow(options)
         local lastFrameSize = frame.Size
         frame:GetPropertyChangedSignal("Size"):Connect(function()
             if not frame.Parent then return end
-            if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.windowFrame == frame then EterniumUI_CloseDropdown() end
+            if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.windowFrame == frame then EterniumUI._Internal.EterniumUI_CloseDropdown() end
             local current = frame.Size
             if current == lastFrameSize then return end
             lastFrameSize = current
             if frame:GetAttribute("EterniumUI_ShrinkBusy") then return end
-            local usable = EterniumUI_ViewportUsable()
-            local mobile = EterniumUI_MobileViewport(usable)
+            local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
+            local mobile = EterniumUI._Internal.EterniumUI_MobileViewport(usable)
             local scale = tonumber(frame:GetAttribute("EterniumUI_Scale")) or EterniumUI_Window.UIScale
             local compact = usable.X / scale < 700 or frame.Size.X.Offset < 560
             if compact and not EterniumUI_Window._compact and EterniumUI_Window._sidebarOpen then EterniumUI_Window:SetSidebarCollapsed(true, true) end
@@ -14469,7 +14470,7 @@ function EterniumUI:CreateWindow(options)
         end
         selectTab = function(target)
             if not target then return end
-            EterniumUI_CloseDropdown()
+            EterniumUI._Internal.EterniumUI_CloseDropdown()
             local previous = activeData
             if previous ~= target then restoreSearch(previous) end
             activeData = target
@@ -14486,7 +14487,7 @@ function EterniumUI:CreateWindow(options)
                 if target.PageTween then pcall(function() target.PageTween:Cancel() end) end
                 local offset = EterniumUI_ReducedMotion and 0 or 6
                 target.Page.Position = UDim2.fromOffset(0, searchHeight + offset)
-                local tween = EterniumUI_Animate(target.Page, EterniumUI_Ease.Med, {
+                local tween = EterniumUI._Internal.EterniumUI_Animate(target.Page, EterniumUI_Ease.Med, {
                     Position = UDim2.fromOffset(0, searchHeight),
                 })
                 target.PageTween = tween
@@ -14505,7 +14506,7 @@ function EterniumUI:CreateWindow(options)
             fab = Instance.new("Frame")
             fab.Name = "EterniumUI_MobileFab"
             fab.Size = UDim2.fromOffset(60, 60)
-            local usable = EterniumUI_ViewportUsable()
+            local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
             local columns = math.max(1, math.floor(math.max(1, usable.X - 20) / 70))
             local index = EterniumUI_PreviousCount
             fab.Position = UDim2.new(0, 20 + (index % columns) * 70, 0.5, -30 + math.floor(index / columns) * 70)
@@ -14515,10 +14516,10 @@ function EterniumUI:CreateWindow(options)
             fab.Visible = false
             fab.ZIndex = 200
             fab.Parent = EterniumUI_Gui
-            if EterniumUI_PreviousCount > 0 then task.defer(function() if fab.Parent then EterniumUI_ClampToViewport(fab) end end) end
-            EterniumUI_AddStroke(fab, EterniumUI_Theme.Border)
-            EterniumUI_AddRadius(fab, 30)
-            EterniumUI_Paint(function() fab.BackgroundColor3 = EterniumUI_Theme.Accent end)
+            if EterniumUI_PreviousCount > 0 then task.defer(function() if fab.Parent then EterniumUI._Internal.EterniumUI_ClampToViewport(fab) end end) end
+            EterniumUI._Internal.EterniumUI_AddStroke(fab, EterniumUI_Theme.Border)
+            EterniumUI._Internal.EterniumUI_AddRadius(fab, 30)
+            EterniumUI._Internal.EterniumUI_Paint(function() fab.BackgroundColor3 = EterniumUI_Theme.Accent end)
 
             local fabBtn = Instance.new("TextButton")
             fabBtn.Size = UDim2.new(1, 0, 1, 0)
@@ -14530,8 +14531,8 @@ function EterniumUI:CreateWindow(options)
             fabBtn.AutoButtonColor = false
             fabBtn.Active = true
             fabBtn.Parent = fab
-            EterniumUI_Paint(function() fabBtn.TextColor3 = EterniumUI_Theme.Background end)
-            local fabLogo = EterniumUI_CreateLogo(fabBtn, 36, function() return EterniumUI_Theme.Background end)
+            EterniumUI._Internal.EterniumUI_Paint(function() fabBtn.TextColor3 = EterniumUI_Theme.Background end)
+            local fabLogo = EterniumUI._Internal.EterniumUI_CreateLogo(fabBtn, 36, function() return EterniumUI_Theme.Background end)
             fabLogo.AnchorPoint = Vector2.new(0.5, 0.5)
             fabLogo.Position = UDim2.fromScale(0.5, 0.5)
 
@@ -14555,7 +14556,7 @@ function EterniumUI:CreateWindow(options)
                 end
             end)
 
-            EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(input)
+            EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputChanged, function(input)
                 if fabDragging and fabStartInput and fabPointer and ((fabPointer.UserInputType == Enum.UserInputType.Touch and input == fabPointer) or (fabPointer.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)) then
                     local delta = input.Position - fabStartInput
                     if math.abs(delta.X) + math.abs(delta.Y) > 6 then fabDidDrag = true end
@@ -14566,11 +14567,11 @@ function EterniumUI:CreateWindow(options)
             local function stopFabDrag(input)
                 if fabDragging and (input == fabPointer or (fabPointer.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseButton1)) then
                     fabDragging, fabStartInput, fabPointer = false, nil, nil
-                    if fab.Parent then EterniumUI_ClampToViewport(fab) end
+                    if fab.Parent then EterniumUI._Internal.EterniumUI_ClampToViewport(fab) end
                 end
             end
             fabBtn.InputEnded:Connect(stopFabDrag)
-            EterniumUI_ConnectGlobal(UserInputService.InputEnded, stopFabDrag)
+            EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputEnded, stopFabDrag)
         end
 
         local minimizeVersion = 0
@@ -14671,9 +14672,9 @@ function EterniumUI:CreateWindow(options)
             if EterniumUI_Window.Minimized and EterniumUI_Window.MinimizeMode == "shrink" then
                 cancelTween(shrinkTween)
                 shrinkTween = nil
-                local usable = EterniumUI_ViewportUsable()
+                local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
                 local scale = frame:GetAttribute("EterniumUI_Scale") or 1
-                frame.Size = UDim2.fromOffset(width, math.min(EterniumUI_TITLEBAR_HEIGHT, math.max(1, (usable.Y - EterniumUI_ViewportMargin(usable, frame)) / scale)))
+                frame.Size = UDim2.fromOffset(width, math.min(EterniumUI_TITLEBAR_HEIGHT, math.max(1, (usable.Y - EterniumUI._Internal.EterniumUI_ViewportMargin(usable, frame)) / scale)))
                 hideShrinkContents()
                 shrinkPhase = "collapsed"
             else
@@ -14685,14 +14686,14 @@ function EterniumUI:CreateWindow(options)
             if not shrinkPhase then return end
             cancelTween(shrinkTween)
             shrinkTween = nil
-            local usable = EterniumUI_ViewportUsable()
+            local usable = EterniumUI._Internal.EterniumUI_ViewportUsable()
             local scale = frame:GetAttribute("EterniumUI_Scale") or 1
-            local margin = EterniumUI_ViewportMargin(usable, frame)
+            local margin = EterniumUI._Internal.EterniumUI_ViewportMargin(usable, frame)
             local maxW, maxH = math.max(1, (usable.X - margin) / scale), math.max(1, (usable.Y - margin) / scale)
             local previous = expandedSize or frame.Size
-            local autoScale = EterniumUI_AutoViewportScale(usable)
-            EterniumUI_RebaseDesiredSize(frame, autoScale, previous)
-            local base = EterniumUI_BaseLogicalSize(EterniumUI_BaseSize, autoScale)
+            local autoScale = EterniumUI._Internal.EterniumUI_AutoViewportScale(usable)
+            EterniumUI._Internal.EterniumUI_RebaseDesiredSize(frame, autoScale, previous)
+            local base = EterniumUI._Internal.EterniumUI_BaseLogicalSize(EterniumUI_BaseSize, autoScale)
             local wantedW = frame:GetAttribute("EterniumUI_UserResized") and (frame:GetAttribute("EterniumUI_DesiredWidth") or previous.X.Offset) or base.X
             local wantedH = frame:GetAttribute("EterniumUI_UserResized") and (frame:GetAttribute("EterniumUI_DesiredHeight") or previous.Y.Offset) or base.Y
             expandedSize = UDim2.fromOffset(math.min(math.max(1, wantedW), maxW), math.min(math.max(1, wantedH), maxH))
@@ -14724,7 +14725,7 @@ function EterniumUI:CreateWindow(options)
                     if exiting and EterniumUI_Window.Minimized then
                         frame.Visible = false
                     elseif not exiting and not EterniumUI_Window.Minimized and frame:GetAttribute("EterniumUI_Moved") then
-                        EterniumUI_ClampToViewport(frame)
+                        EterniumUI._Internal.EterniumUI_ClampToViewport(frame)
                     end
                 end)
             end
@@ -14734,8 +14735,8 @@ function EterniumUI:CreateWindow(options)
                 frame.Visible = true
                 frame:SetAttribute("EterniumUI_FadeFactor", 0.92)
                 frame:SetAttribute("EterniumUI_ScaleTweening", true)
-                fadeTween = EterniumUI_Animate(frame, fadeInfo, { GroupTransparency = 1 })
-                fadeScaleTween = EterniumUI_Animate(windowScale, fadeInfo, { Scale = fullScale() * 0.92 })
+                fadeTween = EterniumUI._Internal.EterniumUI_Animate(frame, fadeInfo, { GroupTransparency = 1 })
+                fadeScaleTween = EterniumUI._Internal.EterniumUI_Animate(windowScale, fadeInfo, { Scale = fullScale() * 0.92 })
                 fadeTween:Play()
                 fadeScaleTween:Play()
                 finishFade(true)
@@ -14754,7 +14755,7 @@ function EterniumUI:CreateWindow(options)
                 frame:SetAttribute("EterniumUI_ScaleTweening", false)
                 frame.Visible = true
                 recoverCanvases(version)
-                fadeTween = EterniumUI_Animate(frame, fadeInfo, { GroupTransparency = 0 })
+                fadeTween = EterniumUI._Internal.EterniumUI_Animate(frame, fadeInfo, { GroupTransparency = 0 })
                 fadeTween:Play()
                 finishFade(false)
             end
@@ -14765,7 +14766,7 @@ function EterniumUI:CreateWindow(options)
                 local prepareDuration = EterniumUI_ReducedMotion and 0.02 or 0.06
                 frame:SetAttribute("EterniumUI_FadeFactor", windowScale.Scale / fullScale())
                 frame:SetAttribute("EterniumUI_ScaleTweening", true)
-                fadeTween = EterniumUI_Animate(frame, TweenInfo.new(prepareDuration, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut), { GroupTransparency = 1 })
+                fadeTween = EterniumUI._Internal.EterniumUI_Animate(frame, TweenInfo.new(prepareDuration, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut), { GroupTransparency = 1 })
                 fadeTween:Play()
                 task.delay(prepareDuration, function() restoreAtFullScale(true) end)
             elseif frame.Visible and scaleDiff <= 0.000001 then
@@ -14791,7 +14792,7 @@ function EterniumUI:CreateWindow(options)
                 hideShrinkContents()
                 local current = frame.Size
                 local target = UDim2.new(current.X.Scale, current.X.Offset, 0, EterniumUI_TITLEBAR_HEIGHT)
-                shrinkTween = EterniumUI_Animate(frame, EterniumUI_Ease.Slow, { Size = target })
+                shrinkTween = EterniumUI._Internal.EterniumUI_Animate(frame, EterniumUI_Ease.Slow, { Size = target })
                 shrinkTween:Play()
                 task.delay(EterniumUI_ReducedMotion and 0.07 or 0.34, function()
                     if version == minimizeVersion and frame.Parent and EterniumUI_Window.Minimized and EterniumUI_Window.MinimizeMode == "shrink" then
@@ -14802,7 +14803,7 @@ function EterniumUI:CreateWindow(options)
             else
                 hideShrinkContents()
                 shrinkPhase = "restoring"
-                shrinkTween = EterniumUI_Animate(frame, EterniumUI_Ease.Slow, { Size = expandedSize or UDim2.fromOffset(EterniumUI_BaseSize.X, EterniumUI_BaseSize.Y) })
+                shrinkTween = EterniumUI._Internal.EterniumUI_Animate(frame, EterniumUI_Ease.Slow, { Size = expandedSize or UDim2.fromOffset(EterniumUI_BaseSize.X, EterniumUI_BaseSize.Y) })
                 shrinkTween:Play()
                 task.delay(EterniumUI_ReducedMotion and 0.07 or 0.34, function()
                     if version ~= minimizeVersion or not frame.Parent or EterniumUI_Window.Minimized or EterniumUI_Window.MinimizeMode ~= "shrink" then return end
@@ -14815,7 +14816,7 @@ function EterniumUI:CreateWindow(options)
                     updateResponsiveLayout()
                     recoverCanvases(version)
                     if frame:GetAttribute("EterniumUI_Moved") then
-                        task.defer(function() if frame.Parent and not EterniumUI_Window.Minimized then EterniumUI_ClampToViewport(frame) end end)
+                        task.defer(function() if frame.Parent and not EterniumUI_Window.Minimized then EterniumUI._Internal.EterniumUI_ClampToViewport(frame) end end)
                     end
                 end)
             end
@@ -14829,7 +14830,7 @@ function EterniumUI:CreateWindow(options)
             if windowInteraction.cancel then windowInteraction.cancel() end
             minimizeVersion = minimizeVersion + 1
             local version = minimizeVersion
-            EterniumUI_CloseDropdown(true)
+            EterniumUI._Internal.EterniumUI_CloseDropdown(true)
             if state and EterniumUI_Window._sidebarOpen then EterniumUI_Window:SetSidebarCollapsed(true, true) end
             if state then
                 cancelEnsureDock()
@@ -14856,18 +14857,18 @@ function EterniumUI:CreateWindow(options)
 
         local function setMinHovered(hovered)
             minHovered = hovered
-            EterniumUI_Animate(minbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = hovered and 0 or 1 }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(minbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = hovered and 0 or 1 }):Play()
             cancelTween(minIconTween)
-            minIconTween = EterniumUI_Animate(minicon, EterniumUI_Ease.Fast, { BackgroundColor3 = hovered and EterniumUI_Theme.Text or EterniumUI_Theme.TextDim })
+            minIconTween = EterniumUI._Internal.EterniumUI_Animate(minicon, EterniumUI_Ease.Fast, { BackgroundColor3 = hovered and EterniumUI_Theme.Text or EterniumUI_Theme.TextDim })
             minIconTween:Play()
         end
         exitbtn.MouseEnter:Connect(function()
             exitHovered = true
-            EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 0, TextColor3 = EterniumUI_Theme.Error }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 0, TextColor3 = EterniumUI_Theme.Error }):Play()
         end)
         exitbtn.MouseLeave:Connect(function()
             exitHovered = false
-            EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_Theme.TextDim }):Play()
+            EterniumUI._Internal.EterniumUI_Animate(exitbtn, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_Theme.TextDim }):Play()
         end)
         exitbtn.Activated:Connect(function()
             if EterniumUI_Window._SaveWindowPosition then
@@ -14883,17 +14884,17 @@ function EterniumUI:CreateWindow(options)
         minbtn.MouseLeave:Connect(function() setMinHovered(false) end)
         minbtn.Activated:Connect(function() setMinimized(not EterniumUI_Window.Minimized) end)
 
-        EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
+        EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.InputBegan, function(input, processed)
             if processed or EterniumUI_CapturingKeybind or EterniumUI_LastCaptureInput == input or UserInputService:GetFocusedTextBox() then return end
-            if input.KeyCode == EterniumUI_MinKey and EterniumUI_CurrentModifiers(input.KeyCode) == EterniumUI_MinMods then setMinimized(not EterniumUI_Window.Minimized) end
+            if input.KeyCode == EterniumUI_MinKey and EterniumUI._Internal.EterniumUI_CurrentModifiers(input.KeyCode) == EterniumUI_MinMods then setMinimized(not EterniumUI_Window.Minimized) end
         end)
 
         local titleControls = { exitbtn, minbtn }
         if compactSearchToggle then table.insert(titleControls, compactSearchToggle) end
-        EterniumUI_MakeDraggable(frame, titlebar, windowInteraction, titleControls)
-        EterniumUI_MakeResizable(frame, titlebar, windowInteraction, titleControls, EterniumUI_BaseSize)
+        EterniumUI._Internal.EterniumUI_MakeDraggable(frame, titlebar, windowInteraction, titleControls)
+        EterniumUI._Internal.EterniumUI_MakeResizable(frame, titlebar, windowInteraction, titleControls, EterniumUI_BaseSize)
         pcall(function()
-            EterniumUI_ConnectGlobal(UserInputService.WindowFocusReleased, function()
+            EterniumUI._Internal.EterniumUI_ConnectGlobal(UserInputService.WindowFocusReleased, function()
                 if windowInteraction.cancel then windowInteraction.cancel() end
                 if EterniumUI_CapturingKeybind and EterniumUI_CapturingKeybind._cancelCapture then EterniumUI_CapturingKeybind._cancelCapture() end
             end)
@@ -15073,7 +15074,7 @@ function EterniumUI:CreateWindow(options)
             btn.Text = ""
             btn.AutoButtonColor = false
             btn.Parent = tabsContainer
-            EterniumUI_AddRadius(btn, 8)
+            EterniumUI._Internal.EterniumUI_AddRadius(btn, 8)
 
             local iconInitial = Instance.new("TextLabel")
             iconInitial.Name = "EterniumUI_TabIconInitial"
@@ -15092,7 +15093,7 @@ function EterniumUI:CreateWindow(options)
             local iconLbl = nil
             local iconOffset = 18
             if tabIcon then
-                iconLbl = EterniumUI_CreateIcon(btn, tabIcon, 18)
+                iconLbl = EterniumUI._Internal.EterniumUI_CreateIcon(btn, tabIcon, 18)
                 if iconLbl then
                     iconLbl.Position = UDim2.new(0, 20, 0.5, -9)
                     iconLbl.ZIndex = 24
@@ -15106,7 +15107,7 @@ function EterniumUI:CreateWindow(options)
             lbl.Position = UDim2.fromOffset(iconOffset, 0)
             lbl.Size = UDim2.new(1, -(iconOffset + 6), 1, 0)
             lbl.BackgroundTransparency = 1
-            lbl.Text = EterniumUI_TranslateText(tabTitle)
+            lbl.Text = EterniumUI._Internal.EterniumUI_TranslateText(tabTitle)
             lbl.Font = sidebarFont
             lbl.TextSize = sidebarTextSize
             lbl.TextColor3 = EterniumUI_DockMuted()
@@ -15115,8 +15116,8 @@ function EterniumUI:CreateWindow(options)
             lbl.Parent = btn
 
             data.Button = btn; data.Label = lbl; data.Page = nil; data.Icon = iconLbl
-            data.IconInitial = iconInitial; data.Active = false; data.Title = EterniumUI_TranslateText(tabTitle)
-            data.DockSearchText = EterniumUI_SearchText(data.Title .. " " .. EterniumUI_SearchOriginal(tabTitle))
+            data.IconInitial = iconInitial; data.Active = false; data.Title = EterniumUI._Internal.EterniumUI_TranslateText(tabTitle)
+            data.DockSearchText = EterniumUI._Internal.EterniumUI_SearchText(data.Title .. " " .. EterniumUI_SearchOriginal(tabTitle))
             local panelButton = Instance.new("TextButton")
             panelButton.Name = "EterniumUI_DockItem"
             panelButton.Size = UDim2.new(1, 0, 0, 42)
@@ -15136,21 +15137,21 @@ function EterniumUI:CreateWindow(options)
             panelButtonPadding.PaddingLeft = UDim.new(0, 12)
             panelButtonPadding.PaddingRight = UDim.new(0, 12)
             panelButtonPadding.Parent = panelButton
-            EterniumUI_AddRadius(panelButton, 8)
+            EterniumUI._Internal.EterniumUI_AddRadius(panelButton, 8)
             data.PanelButton = panelButton
             panelButton.Activated:Connect(function() selectTab(data) end)
             panelButton.MouseEnter:Connect(function()
                 if not data.Active then
-                    EterniumUI_Animate(panelButton, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.45, TextColor3 = EterniumUI_Theme.Text }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(panelButton, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.45, TextColor3 = EterniumUI_Theme.Text }):Play()
                 end
             end)
             panelButton.MouseLeave:Connect(function()
                 if not data.Active then
-                    EterniumUI_Animate(panelButton, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_DockMuted() }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(panelButton, EterniumUI_Ease.Fast, { BackgroundTransparency = 1, TextColor3 = EterniumUI_DockMuted() }):Play()
                 end
             end)
 
-            EterniumUI_Paint(function()
+            EterniumUI._Internal.EterniumUI_Paint(function()
                 cancelDockAnimations(data)
                 btn.BackgroundColor3 = data.Active and EterniumUI_DockActiveColor() or EterniumUI_Theme.CardHover
                 btn.BackgroundTransparency = data.Active and EterniumUI_DockActiveTransparency() or 1
@@ -15171,7 +15172,7 @@ function EterniumUI:CreateWindow(options)
             page.BorderSizePixel = 0
             page.ScrollBarThickness = 3
             page.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover
-            EterniumUI_Paint(function() page.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover end)
+            EterniumUI._Internal.EterniumUI_Paint(function() page.ScrollBarImageColor3 = EterniumUI_Theme.BorderHover end)
             page.CanvasSize = UDim2.new(0, 0, 0, 0)
             page.AutomaticCanvasSize = Enum.AutomaticSize.None
             page.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -15186,7 +15187,7 @@ function EterniumUI:CreateWindow(options)
             ppad.PaddingLeft = UDim.new(0, EterniumUI_PagePadding); ppad.PaddingRight = UDim.new(0, EterniumUI_PagePadding); ppad.Parent = page
             canvasManager:Register(page, play, ppad)
             page:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-                if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.trigger and EterniumUI_DropdownCurrent.trigger:IsDescendantOf(page) then EterniumUI_CloseDropdown() end
+                if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.trigger and EterniumUI_DropdownCurrent.trigger:IsDescendantOf(page) then EterniumUI._Internal.EterniumUI_CloseDropdown() end
             end)
             local function addSearchItem(row, section)
                 local item = { row = row, section = section }
@@ -15226,9 +15227,9 @@ function EterniumUI:CreateWindow(options)
                     if not EterniumUI_Destroyed and iconLbl.Parent then updateSidebarTab(data); queueDockLayout() end
                 end)
             end
-            EterniumUI_BindLocaleRefresh(btn, function()
-                data.Title = EterniumUI_TranslateText(tabTitle)
-                data.DockSearchText = EterniumUI_SearchText(data.Title .. " " .. EterniumUI_SearchOriginal(tabTitle))
+            EterniumUI._Internal.EterniumUI_BindLocaleRefresh(btn, function()
+                data.Title = EterniumUI._Internal.EterniumUI_TranslateText(tabTitle)
+                data.DockSearchText = EterniumUI._Internal.EterniumUI_SearchText(data.Title .. " " .. EterniumUI_SearchOriginal(tabTitle))
                 panelButton.Text = data.Title
                 updateSidebarTab(data)
                 queueDockLayout()
@@ -15268,7 +15269,7 @@ function EterniumUI:CreateWindow(options)
                     container.Size = UDim2.new(1, 0, 0, 0)
                     container.AutomaticSize = Enum.AutomaticSize.Y
                     container.BackgroundTransparency = 1
-                    EterniumUI_LayoutChild(page, container, true)
+                    EterniumUI._Internal.EterniumUI_LayoutChild(page, container, true)
                     local layout = Instance.new("UIListLayout")
                     layout.FillDirection = Enum.FillDirection.Horizontal
                     layout.Padding = UDim.new(0, EterniumUI_ColumnGap)
@@ -15328,11 +15329,11 @@ function EterniumUI:CreateWindow(options)
                 slot.AutomaticSize = Enum.AutomaticSize.Y
                 slot.BackgroundColor3 = EterniumUI_Theme.Card
                 slot.BorderSizePixel = 0
-                EterniumUI_LayoutChild(sectionRow.left, slot, true)
-                EterniumUI_AddRadius(slot, "Theme")
-                EterniumUI_AddStroke(slot, EterniumUI_Theme.Border)
-                EterniumUI_RegTrans(slot, EterniumUI_TransparencyStrength)
-                EterniumUI_Paint(function() slot.BackgroundColor3 = EterniumUI_Theme.Card end, slot)
+                EterniumUI._Internal.EterniumUI_LayoutChild(sectionRow.left, slot, true)
+                EterniumUI._Internal.EterniumUI_AddRadius(slot, "Theme")
+                EterniumUI._Internal.EterniumUI_AddStroke(slot, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_RegTrans(slot, EterniumUI_TransparencyStrength)
+                EterniumUI._Internal.EterniumUI_Paint(function() slot.BackgroundColor3 = EterniumUI_Theme.Card end, slot)
                 local layout = Instance.new("UIListLayout")
                 layout.Padding = UDim.new(0, 0)
                 layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -15361,7 +15362,7 @@ function EterniumUI:CreateWindow(options)
             function tab:AddSection(o)
                 o = o or {}
                 local caseStyle = type(o.TextCase) == "string" and o.TextCase:lower() or sectionTextCase
-                local caseTransform = (caseStyle == "upper" or caseStyle == "uppercase") and EterniumUI_Upper or nil
+                local caseTransform = (caseStyle == "upper" or caseStyle == "uppercase") and EterniumUI._Internal.EterniumUI_Upper or nil
                 local sectionBlock = addSectionBlock()
                 local holder = Instance.new("Frame")
                 holder:SetAttribute("EterniumUI_Section", true)
@@ -15369,14 +15370,14 @@ function EterniumUI:CreateWindow(options)
                 holder.BackgroundColor3 = EterniumUI_Theme.CardHover
                 holder.BackgroundTransparency = 1
                 holder.BorderSizePixel = 0
-                EterniumUI_AddRadius(holder, "Theme")
+                EterniumUI._Internal.EterniumUI_AddRadius(holder, "Theme")
                 local function updateSectionLayout(compact)
                     local height = compact and (EterniumUI_Window._layoutAutoScale or 1) >= 1 and 48 or EterniumUI_Visual.SectionHeight
                     if holder.Size.Y.Offset ~= height then holder.Size = UDim2.new(1, 0, 0, height) end
                 end
                 registerResponsive(data, updateSectionLayout)
                 updateSectionLayout(EterniumUI_Window._compact)
-                EterniumUI_LayoutChild(sectionBlock, holder)
+                EterniumUI._Internal.EterniumUI_LayoutChild(sectionBlock, holder)
 
                 local separator = Instance.new("Frame")
                 separator.Name = "EterniumUI_SectionDivider"
@@ -15385,12 +15386,12 @@ function EterniumUI:CreateWindow(options)
                 separator.BackgroundColor3 = EterniumUI_Theme.Border
                 separator.BorderSizePixel = 0
                 separator.Parent = holder
-                EterniumUI_RegTrans(separator, 1)
+                EterniumUI._Internal.EterniumUI_RegTrans(separator, 1)
 
                 local t = Instance.new("TextLabel")
                 local sectionIcon
                 if o.Icon then
-                    sectionIcon = EterniumUI_CreateIcon(holder, o.Icon, 15)
+                    sectionIcon = EterniumUI._Internal.EterniumUI_CreateIcon(holder, o.Icon, 15)
                     sectionIcon.Position = UDim2.new(0, 14, 0.5, -7)
                     sectionIcon.ImageColor3 = EterniumUI_Theme.TextDim
                     t.Size = UDim2.new(1, -72, 1, 0)
@@ -15400,7 +15401,7 @@ function EterniumUI:CreateWindow(options)
                     t.Position = UDim2.new(0, 14, 0, 0)
                 end
                 t.BackgroundTransparency = 1
-                t.Text = EterniumUI_TranslateText(o.Title)
+                t.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title)
                 t.Font = EterniumUI_Brand.Font
                 t.TextSize = 13
                 t.TextColor3 = EterniumUI_Theme.Text
@@ -15408,14 +15409,14 @@ function EterniumUI:CreateWindow(options)
                 t.TextTruncate = Enum.TextTruncate.AtEnd
                 t.Parent = holder
 
-                local chev = EterniumUI_CreateIcon(holder, "chevron-down", 14)
+                local chev = EterniumUI._Internal.EterniumUI_CreateIcon(holder, "chevron-down", 14)
                 if chev then
                     chev.AnchorPoint = Vector2.new(1, 0.5)
                     chev.Position = UDim2.new(1, -14, 0.5, 0)
                     chev.ImageColor3 = EterniumUI_Theme.TextDim
                 end
                 local headerHovering = false
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     holder.BackgroundColor3 = EterniumUI_Theme.CardHover
                     holder.BackgroundTransparency = headerHovering and (0.65 + EterniumUI_GlobalTransparency * 0.2) or 1
                     separator.BackgroundColor3 = EterniumUI_Theme.Border
@@ -15428,7 +15429,7 @@ function EterniumUI:CreateWindow(options)
                 body.AutomaticSize = Enum.AutomaticSize.Y
                 body.BackgroundTransparency = 1
                 body.BorderSizePixel = 0
-                EterniumUI_LayoutChild(sectionBlock, body)
+                EterniumUI._Internal.EterniumUI_LayoutChild(sectionBlock, body)
                 local bodyLayout = Instance.new("UIListLayout")
                 bodyLayout.Padding = UDim.new(0, 0)
                 bodyLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -15449,22 +15450,22 @@ function EterniumUI:CreateWindow(options)
                 click.Parent = holder
                 click.MouseEnter:Connect(function()
                     headerHovering = true
-                    EterniumUI_Animate(holder, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.65 + EterniumUI_GlobalTransparency * 0.2 }):Play()
-                    if chev then EterniumUI_Animate(chev, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.Accent }):Play() end
+                    EterniumUI._Internal.EterniumUI_Animate(holder, EterniumUI_Ease.Fast, { BackgroundTransparency = 0.65 + EterniumUI_GlobalTransparency * 0.2 }):Play()
+                    if chev then EterniumUI._Internal.EterniumUI_Animate(chev, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.Accent }):Play() end
                 end)
                 click.MouseLeave:Connect(function()
                     headerHovering = false
-                    EterniumUI_Animate(holder, EterniumUI_Ease.Fast, { BackgroundTransparency = 1 }):Play()
-                    if chev then EterniumUI_Animate(chev, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.TextDim }):Play() end
+                    EterniumUI._Internal.EterniumUI_Animate(holder, EterniumUI_Ease.Fast, { BackgroundTransparency = 1 }):Play()
+                    if chev then EterniumUI._Internal.EterniumUI_Animate(chev, EterniumUI_Ease.Fast, { ImageColor3 = EterniumUI_Theme.TextDim }):Play() end
                 end)
                 local function setCollapsed(value)
-                    if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.trigger and EterniumUI_DropdownCurrent.trigger:IsDescendantOf(body) then EterniumUI_CloseDropdown() end
+                    if EterniumUI_DropdownCurrent and EterniumUI_DropdownCurrent.trigger and EterniumUI_DropdownCurrent.trigger:IsDescendantOf(body) then EterniumUI._Internal.EterniumUI_CloseDropdown() end
                     collapsed = value == true
                     if data.Searching and searchSection then
                         searchSection.searchOverride = not collapsed
                         searchSection.originalBody = not collapsed
                     end
-                    if chev then EterniumUI_Animate(chev, EterniumUI_Ease.Med, { Rotation = collapsed and -90 or 0 }):Play() end
+                    if chev then EterniumUI._Internal.EterniumUI_Animate(chev, EterniumUI_Ease.Med, { Rotation = collapsed and -90 or 0 }):Play() end
                     body.Visible = not collapsed
                 end
                 if searchSection then searchSection.setCollapsed = setCollapsed end
@@ -15472,13 +15473,13 @@ function EterniumUI:CreateWindow(options)
                     if data.Searching and searchSection then setCollapsed(body.Visible) else setCollapsed(not collapsed) end
                 end)
                 local titleSource = o.Title or ""
-                local titleBinding = EterniumUI_BindText(t, "Text", titleSource, holder, function(translated)
-                    EterniumUI_SetSearchText(holder, translated, "", titleSource, "")
+                local titleBinding = EterniumUI._Internal.EterniumUI_BindText(t, "Text", titleSource, holder, function(translated)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(holder, translated, "", titleSource, "")
                 end, caseTransform)
                 local obj = { _titleLabel = t, _row = holder, _isSection = true }
                 function obj:Set(x)
                     titleSource = x or ""
-                    EterniumUI_SetTextSource(titleBinding, titleSource)
+                    EterniumUI._Internal.EterniumUI_SetTextSource(titleBinding, titleSource)
                 end
                 return obj
             end
@@ -15490,9 +15491,9 @@ function EterniumUI:CreateWindow(options)
                 div.Size = UDim2.new(1, 0, 0, 1)
                 div.BackgroundColor3 = EterniumUI_Theme.Border
                 div.BorderSizePixel = 0
-                EterniumUI_LayoutChild(page, div)
-                EterniumUI_RegTrans(div, 1)
-                EterniumUI_Paint(function() div.BackgroundColor3 = EterniumUI_Theme.Border end)
+                EterniumUI._Internal.EterniumUI_LayoutChild(page, div)
+                EterniumUI._Internal.EterniumUI_RegTrans(div, 1)
+                EterniumUI._Internal.EterniumUI_Paint(function() div.BackgroundColor3 = EterniumUI_Theme.Border end)
                 local obj = { _row = div }
                 function obj:Set(v)
                     if data.Searching then
@@ -15507,13 +15508,13 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddParagraph(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 local row = Instance.new("Frame")
                 row.Size = UDim2.new(1, 0, 0, 0)
                 row.AutomaticSize = Enum.AutomaticSize.Y
                 row.BackgroundTransparency = 1
                 row.BorderSizePixel = 0
-                EterniumUI_LayoutChild(page, row)
+                EterniumUI._Internal.EterniumUI_LayoutChild(page, row)
                 local lay = Instance.new("UIListLayout")
                 lay.Padding = UDim.new(0, 4); lay.SortOrder = Enum.SortOrder.LayoutOrder; lay.Parent = row
                 local pad = Instance.new("UIPadding")
@@ -15523,33 +15524,33 @@ function EterniumUI:CreateWindow(options)
                 if o.Title and o.Title ~= "" then
                     pt = Instance.new("TextLabel")
                     pt.Size = UDim2.new(1, 0, 0, 0); pt.AutomaticSize = Enum.AutomaticSize.Y
-                    pt.BackgroundTransparency = 1; pt.Text = EterniumUI_TranslateText(o.Title); pt.LayoutOrder = 1
+                    pt.BackgroundTransparency = 1; pt.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title); pt.LayoutOrder = 1
                     pt.Font = EterniumUI_Brand.FontMedium; pt.TextSize = EterniumUI_Visual.ControlText; pt.TextColor3 = EterniumUI_Theme.Text
                     pt.TextXAlignment = Enum.TextXAlignment.Left; pt.TextWrapped = true; pt.Parent = row
-                    EterniumUI_Paint(function() pt.TextColor3 = EterniumUI_Theme.Text end)
+                    EterniumUI._Internal.EterniumUI_Paint(function() pt.TextColor3 = EterniumUI_Theme.Text end)
                 end
                 local titleSource, contentSource = o.Title or "", o.Content or ""
                 local contentBinding
                 local function updateSearch()
-                    EterniumUI_SetSearchText(row, pt and pt.Text or "", cl and cl.Text or "", titleSource, contentSource)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(row, pt and pt.Text or "", cl and cl.Text or "", titleSource, contentSource)
                 end
                 local function createContentLabel()
                     cl = Instance.new("TextLabel")
                     cl.Size = UDim2.new(1, 0, 0, 0); cl.AutomaticSize = Enum.AutomaticSize.Y
-                    cl.BackgroundTransparency = 1; cl.Text = EterniumUI_TranslateText(contentSource); cl.LayoutOrder = 2
+                    cl.BackgroundTransparency = 1; cl.Text = EterniumUI._Internal.EterniumUI_TranslateText(contentSource); cl.LayoutOrder = 2
                     cl.Font = EterniumUI_Brand.FontBody; cl.TextSize = 12; cl.TextColor3 = EterniumUI_Theme.TextDim
                     cl.TextXAlignment = Enum.TextXAlignment.Left; cl.TextWrapped = true; cl.Parent = row
-                    EterniumUI_Paint(function() cl.TextColor3 = EterniumUI_Theme.TextDim end)
-                    contentBinding = EterniumUI_BindText(cl, "Text", contentSource, row, updateSearch)
+                    EterniumUI._Internal.EterniumUI_Paint(function() cl.TextColor3 = EterniumUI_Theme.TextDim end)
+                    contentBinding = EterniumUI._Internal.EterniumUI_BindText(cl, "Text", contentSource, row, updateSearch)
                 end
-                if pt then EterniumUI_BindText(pt, "Text", titleSource, row, updateSearch) end
+                if pt then EterniumUI._Internal.EterniumUI_BindText(pt, "Text", titleSource, row, updateSearch) end
                 if contentSource ~= "" then createContentLabel() elseif not pt then updateSearch() end
                 local obj = {}
                 function obj:Set(x)
                     if EterniumUI_Destroyed or not row.Parent then return end
                     contentSource = x or ""
                     if contentBinding then
-                        EterniumUI_SetTextSource(contentBinding, contentSource)
+                        EterniumUI._Internal.EterniumUI_SetTextSource(contentBinding, contentSource)
                     elseif contentSource ~= "" then
                         createContentLabel()
                     else
@@ -15566,23 +15567,23 @@ function EterniumUI:CreateWindow(options)
                 row.Size = UDim2.new(1, 0, 0, 0)
                 row.AutomaticSize = Enum.AutomaticSize.Y
                 row.BackgroundTransparency = 1
-                EterniumUI_LayoutChild(page, row)
+                EterniumUI._Internal.EterniumUI_LayoutChild(page, row)
                 local pad = Instance.new("UIPadding")
                 pad.PaddingLeft = UDim.new(0, EterniumUI_Visual.RowInset); pad.PaddingRight = UDim.new(0, EterniumUI_Visual.RowInset); pad.Parent = row
                 local t = Instance.new("TextLabel")
                 t.Size = UDim2.new(1, 0, 0, 0); t.AutomaticSize = Enum.AutomaticSize.Y
-                t.BackgroundTransparency = 1; t.Text = EterniumUI_TranslateText(text or "")
+                t.BackgroundTransparency = 1; t.Text = EterniumUI._Internal.EterniumUI_TranslateText(text or "")
                 t.Font = EterniumUI_Brand.FontBody; t.TextSize = 12; t.TextColor3 = EterniumUI_Theme.TextDim
                 t.TextXAlignment = Enum.TextXAlignment.Left; t.TextWrapped = true; t.Parent = row
-                EterniumUI_Paint(function() t.TextColor3 = EterniumUI_Theme.TextDim end)
+                EterniumUI._Internal.EterniumUI_Paint(function() t.TextColor3 = EterniumUI_Theme.TextDim end)
                 local source = text or ""
-                local binding = EterniumUI_BindText(t, "Text", source, row, function(translated)
-                    EterniumUI_SetSearchText(row, translated, "", source, "")
+                local binding = EterniumUI._Internal.EterniumUI_BindText(t, "Text", source, row, function(translated)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(row, translated, "", source, "")
                 end)
                 local obj = {}
                 function obj:Set(x)
                     source = x or ""
-                    EterniumUI_SetTextSource(binding, source)
+                    EterniumUI._Internal.EterniumUI_SetTextSource(binding, source)
                 end
                 obj._row = row
                 return obj
@@ -15590,15 +15591,15 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddToggle(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local cb = o.Callback or function() end
                 local rightCb = o.RightClick or o.RightCallback or function() end
                 local middleCb = o.MiddleClick or o.MiddleCallback or function() end
                 local id = o.Flag or o.Id or o.Title or "toggle_" .. os.clock()
                 local obj = { Value = o.Default and true or false, Id = id, Flag = o.Flag, Type = "toggle", Default = o.Default and true or false }
-                local row, hitbox = EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj, true)
-                EterniumUI_RowTitle(row, o.Title or "Toggle", o.Description, 82, obj)
+                local row, hitbox = EterniumUI._Internal.EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj, true)
+                EterniumUI._Internal.EterniumUI_RowTitle(row, o.Title or "Toggle", o.Description, 82, obj)
                 local function updateToggleLayout(compact)
                     local height = (EterniumUI_Window._mobile or (compact and (EterniumUI_Window._layoutAutoScale or 1) >= 1)) and 52 or EterniumUI_Visual.RowHeight
                     if row.Size.Y.Offset ~= height then row.Size = UDim2.new(1, 0, 0, height) end
@@ -15612,7 +15613,7 @@ function EterniumUI:CreateWindow(options)
                 track.BorderSizePixel = 0
                 track.ZIndex = 1
                 track.Parent = row
-                EterniumUI_AddRadius(track, 12)
+                EterniumUI._Internal.EterniumUI_AddRadius(track, 12)
                 local knob = Instance.new("Frame")
                 knob.Size = UDim2.fromOffset(18, 18)
                 knob.Position = UDim2.fromOffset(3, 3)
@@ -15620,39 +15621,39 @@ function EterniumUI:CreateWindow(options)
                 knob.BorderSizePixel = 0
                 knob.ZIndex = 1
                 knob.Parent = track
-                EterniumUI_AddRadius(knob, 9)
+                EterniumUI._Internal.EterniumUI_AddRadius(knob, 9)
                 local function renderTween()
                     local on = obj.Value
-                    EterniumUI_Animate(track, TweenInfo.new(0.15), { BackgroundColor3 = on and EterniumUI_Theme.Accent or EterniumUI_Theme.BorderHover }):Play()
-                    EterniumUI_Animate(knob, TweenInfo.new(0.18, Enum.EasingStyle.Quint), {
+                    EterniumUI._Internal.EterniumUI_Animate(track, TweenInfo.new(0.15), { BackgroundColor3 = on and EterniumUI_Theme.Accent or EterniumUI_Theme.BorderHover }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(knob, TweenInfo.new(0.18, Enum.EasingStyle.Quint), {
                         Position = UDim2.fromOffset(on and 21 or 3, 3),
                         BackgroundColor3 = on and EterniumUI_Theme.Background or EterniumUI_Theme.TextDim
                     }):Play()
                 end
-                EterniumUI_Paint(renderTween, obj)
+                EterniumUI._Internal.EterniumUI_Paint(renderTween, obj)
                 function obj:Set(state, silent)
                     obj.Value = state and true or false
                     renderTween()
                     if not silent then
-                        if not obj.Disabled then EterniumUI_SafeUserCall(cb, obj.Value) end
+                        if not obj.Disabled then EterniumUI._Internal.EterniumUI_SafeUserCall(cb, obj.Value) end
                         if obj.Flag and EterniumUI_Window.AutoSave then
                             EterniumUI_Window.ConfigData[id] = { type = "toggle", value = obj.Value }
                             EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
                         end
                     end
                 end
-                EterniumUI_Connect(hitbox, hitbox.Activated, function()
+                EterniumUI._Internal.EterniumUI_Connect(hitbox, hitbox.Activated, function()
                     if not obj.Disabled then obj:Set(not obj.Value) end
                 end)
-                EterniumUI_Connect(hitbox, hitbox.InputBegan, function(i)
+                EterniumUI._Internal.EterniumUI_Connect(hitbox, hitbox.InputBegan, function(i)
                     if obj.Disabled then return end
                     if i.UserInputType == Enum.UserInputType.MouseButton2 then
-                        EterniumUI_SafeUserCall(rightCb, obj)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(rightCb, obj)
                     elseif i.UserInputType == Enum.UserInputType.MouseButton3 then
-                        EterniumUI_SafeUserCall(middleCb, obj)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(middleCb, obj)
                     end
                 end)
-                EterniumUI_InstallDisabled(obj, row, o, function(disabled)
+                EterniumUI._Internal.EterniumUI_InstallDisabled(obj, row, o, function(disabled)
                     hitbox.Active = not disabled
                     track.BackgroundTransparency = disabled and 0.45 or 0
                     knob.BackgroundTransparency = disabled and 0.45 or 0
@@ -15665,19 +15666,19 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddButton(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 local cb = o.Callback or function() end
                 local rightCb = o.RightClick or o.RightCallback or function() end
                 local middleCb = o.MiddleClick or o.MiddleCallback or function() end
                 local obj = {}
-                local row, hitbox = EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj, true)
-                local title, description = EterniumUI_RowTitle(row, o.Title or "Button", o.Description, nil, obj)
+                local row, hitbox = EterniumUI._Internal.EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj, true)
+                local title, description = EterniumUI._Internal.EterniumUI_RowTitle(row, o.Title or "Button", o.Description, nil, obj)
                 local act = Instance.new("TextButton")
                 act.AnchorPoint = Vector2.new(1, 0.5)
                 act.Position = UDim2.new(1, -14, 0.5, 0)
                 act.BackgroundColor3 = EterniumUI_Theme.CardHover
                 act.BorderSizePixel = 0
-                act.Text = EterniumUI_TranslateText(o.ButtonText or "Run")
+                act.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.ButtonText or "Run")
                 obj._buttonLabel = act
                 act.Font = EterniumUI_Brand.FontMedium
                 act.TextSize = 12
@@ -15687,7 +15688,7 @@ function EterniumUI:CreateWindow(options)
                 act.ZIndex = 3
                 act.Parent = row
                 local updateButtonLayout
-                local buttonBinding = EterniumUI_BindText(act, "Text", o.ButtonText or "Run", row, function()
+                local buttonBinding = EterniumUI._Internal.EterniumUI_BindText(act, "Text", o.ButtonText or "Run", row, function()
                     if updateButtonLayout then updateButtonLayout(EterniumUI_Window._compact) end
                 end)
                 local pressScale = Instance.new("UIScale")
@@ -15695,7 +15696,7 @@ function EterniumUI:CreateWindow(options)
                 pressScale.Parent = act
                 local pressVersion = 0
                 local pressTween
-                EterniumUI_AddRadius(act, "Theme")
+                EterniumUI._Internal.EterniumUI_AddRadius(act, "Theme")
                 local buttonStroke
                 local buttonHovered = false
                 local buttonColorTween, buttonStrokeTween
@@ -15746,14 +15747,14 @@ function EterniumUI:CreateWindow(options)
                     if EterniumUI_Window._mobile or EterniumUI_Window._compact then updateButtonLayout(EterniumUI_Window._compact) end
                 end) end
                 updateButtonLayout(EterniumUI_Window._compact)
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     if buttonColorTween then pcall(function() buttonColorTween:Cancel() end); buttonColorTween = nil end
                     if buttonStrokeTween then pcall(function() buttonStrokeTween:Cancel() end); buttonStrokeTween = nil end
                     act.BackgroundColor3 = buttonHovered and EterniumUI_Theme.TabActive or EterniumUI_Theme.CardHover
                     act.TextColor3 = EterniumUI_Theme.Text
                     buttonStroke.Color = buttonHovered and EterniumUI_Theme.Accent or EterniumUI_Theme.Border
                 end, obj)
-                buttonStroke = EterniumUI_AddStroke(act, EterniumUI_Theme.Border)
+                buttonStroke = EterniumUI._Internal.EterniumUI_AddStroke(act, EterniumUI_Theme.Border)
                 local function setButtonHover(hovered, immediate)
                     buttonHovered = hovered and not obj.Disabled
                     if buttonColorTween then pcall(function() buttonColorTween:Cancel() end); buttonColorTween = nil end
@@ -15764,8 +15765,8 @@ function EterniumUI:CreateWindow(options)
                         act.BackgroundColor3 = background
                         buttonStroke.Color = border
                     else
-                        buttonColorTween = EterniumUI_Animate(act, EterniumUI_Ease.Fast, { BackgroundColor3 = background })
-                        buttonStrokeTween = EterniumUI_Animate(buttonStroke, EterniumUI_Ease.Fast, { Color = border })
+                        buttonColorTween = EterniumUI._Internal.EterniumUI_Animate(act, EterniumUI_Ease.Fast, { BackgroundColor3 = background })
+                        buttonStrokeTween = EterniumUI._Internal.EterniumUI_Animate(buttonStroke, EterniumUI_Ease.Fast, { Color = border })
                         buttonColorTween:Play()
                         buttonStrokeTween:Play()
                     end
@@ -15777,36 +15778,36 @@ function EterniumUI:CreateWindow(options)
                     pressVersion = pressVersion + 1
                     local version = pressVersion
                     if pressTween then pcall(function() pressTween:Cancel() end) end
-                    pressTween = EterniumUI_Animate(pressScale, EterniumUI_Ease.Fast, { Scale = 0.96 })
+                    pressTween = EterniumUI._Internal.EterniumUI_Animate(pressScale, EterniumUI_Ease.Fast, { Scale = 0.96 })
                     pressTween:Play()
                     task.delay(0.1, function()
                         if version == pressVersion and act.Parent then
                             if pressTween then pcall(function() pressTween:Cancel() end) end
-                            pressTween = EterniumUI_Animate(pressScale, EterniumUI_Ease.Med, { Scale = 1 })
+                            pressTween = EterniumUI._Internal.EterniumUI_Animate(pressScale, EterniumUI_Ease.Med, { Scale = 1 })
                             pressTween:Play()
                         end
                     end)
-                    EterniumUI_SafeUserCall(cb)
+                    EterniumUI._Internal.EterniumUI_SafeUserCall(cb)
                 end
                 act.Activated:Connect(function() obj:Fire() end)
-                act.MouseButton2Click:Connect(function() if not obj.Disabled then EterniumUI_SafeUserCall(rightCb, obj) end end)
-                EterniumUI_Connect(act, act.InputBegan, function(i)
-                    if not obj.Disabled and i.UserInputType == Enum.UserInputType.MouseButton3 then EterniumUI_SafeUserCall(middleCb, obj) end
+                act.MouseButton2Click:Connect(function() if not obj.Disabled then EterniumUI._Internal.EterniumUI_SafeUserCall(rightCb, obj) end end)
+                EterniumUI._Internal.EterniumUI_Connect(act, act.InputBegan, function(i)
+                    if not obj.Disabled and i.UserInputType == Enum.UserInputType.MouseButton3 then EterniumUI._Internal.EterniumUI_SafeUserCall(middleCb, obj) end
                 end)
-                EterniumUI_Connect(hitbox, hitbox.Activated, function() obj:Fire() end)
-                EterniumUI_Connect(hitbox, hitbox.InputBegan, function(i)
+                EterniumUI._Internal.EterniumUI_Connect(hitbox, hitbox.Activated, function() obj:Fire() end)
+                EterniumUI._Internal.EterniumUI_Connect(hitbox, hitbox.InputBegan, function(i)
                     if obj.Disabled then return end
                     if i.UserInputType == Enum.UserInputType.MouseButton2 then
-                        EterniumUI_SafeUserCall(rightCb, obj)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(rightCb, obj)
                     elseif i.UserInputType == Enum.UserInputType.MouseButton3 then
-                        EterniumUI_SafeUserCall(middleCb, obj)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(middleCb, obj)
                     end
                 end)
                 function obj:SetTitle(t)
-                    EterniumUI_SetTextSource(buttonBinding, t or "")
+                    EterniumUI._Internal.EterniumUI_SetTextSource(buttonBinding, t or "")
                     updateButtonLayout(EterniumUI_Window._compact)
                 end
-                EterniumUI_InstallDisabled(obj, row, o, function(disabled)
+                EterniumUI._Internal.EterniumUI_InstallDisabled(obj, row, o, function(disabled)
                     act.Active = not disabled
                     hitbox.Active = not disabled
                     act.TextTransparency = disabled and 0.5 or 0
@@ -15824,7 +15825,7 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddSlider(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local mn, mx, st = tonumber(o.Min) or 0, tonumber(o.Max) or 100, tonumber(o.Step) or 1
                 if mn > mx then mn, mx = mx, mn end
@@ -15833,20 +15834,20 @@ function EterniumUI:CreateWindow(options)
                 local id = o.Flag or o.Id or o.Title or "slider_" .. os.clock()
                 local obj = { Value = o.Default or mn, Id = id, Flag = o.Flag, Type = "slider", Default = o.Default or mn }
                 local lastCallbackValue = obj.Value
-                local row = EterniumUI_NewRow(page, 62, obj)
+                local row = EterniumUI._Internal.EterniumUI_NewRow(page, 62, obj)
                 local tl = Instance.new("TextLabel")
                 tl.Position = UDim2.fromOffset(14, 11)
                 tl.Size = UDim2.new(0.6, -22, 0, 16)
                 tl.BackgroundTransparency = 1
-                tl.Text = EterniumUI_TranslateText(o.Title or "Slider")
+                tl.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title or "Slider")
                 obj._titleLabel = tl
                 tl.Font = EterniumUI_Brand.FontMedium; tl.TextSize = EterniumUI_Visual.ControlText; tl.TextColor3 = EterniumUI_Theme.Text
                 tl.TextXAlignment = Enum.TextXAlignment.Left; tl.TextTruncate = Enum.TextTruncate.AtEnd
                 tl.Parent = row
-                EterniumUI_BindText(tl, "Text", o.Title or "Slider", row, function(translated)
-                    EterniumUI_SetSearchText(row, translated, EterniumUI_TranslateText(o.Description), o.Title or "Slider", o.Description)
+                EterniumUI._Internal.EterniumUI_BindText(tl, "Text", o.Title or "Slider", row, function(translated)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(row, translated, EterniumUI._Internal.EterniumUI_TranslateText(o.Description), o.Title or "Slider", o.Description)
                 end)
-                EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
                 local vl = Instance.new("TextLabel")
                 vl.AnchorPoint = Vector2.new(1, 0)
                 vl.Position = UDim2.new(1, -14, 0, 9)
@@ -15858,20 +15859,20 @@ function EterniumUI:CreateWindow(options)
                 vl.TextTruncate = Enum.TextTruncate.AtEnd
                 vl.Parent = row
                 local valueHovered = false
-                EterniumUI_Paint(function() vl.TextColor3 = valueHovered and EterniumUI_Theme.Accent or EterniumUI_Theme.TextDim end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() vl.TextColor3 = valueHovered and EterniumUI_Theme.Accent or EterniumUI_Theme.TextDim end, obj)
                 local track = Instance.new("Frame")
                 track.Position = UDim2.fromOffset(14, 39)
                 track.Size = UDim2.new(1, -28, 0, 6)
                 track.BackgroundColor3 = EterniumUI_Theme.Border
                 track.BorderSizePixel = 0
                 track.Parent = row
-                EterniumUI_AddRadius(track, 3)
+                EterniumUI._Internal.EterniumUI_AddRadius(track, 3)
                 local fill = Instance.new("Frame")
                 fill.Size = UDim2.new(0, 0, 1, 0)
                 fill.BackgroundColor3 = EterniumUI_Theme.Accent
                 fill.BorderSizePixel = 0
                 fill.Parent = track
-                EterniumUI_AddRadius(fill, 3)
+                EterniumUI._Internal.EterniumUI_AddRadius(fill, 3)
                 local knob = Instance.new("Frame")
                 knob.AnchorPoint = Vector2.new(0.5, 0.5)
                 knob.Size = UDim2.fromOffset(14, 14)
@@ -15879,7 +15880,7 @@ function EterniumUI:CreateWindow(options)
                 knob.BackgroundColor3 = EterniumUI_Theme.Accent
                 knob.BorderSizePixel = 0
                 knob.Parent = track
-                EterniumUI_AddRadius(knob, 7)
+                EterniumUI._Internal.EterniumUI_AddRadius(knob, 7)
                 local cap = Instance.new("TextButton")
                 cap.Position = UDim2.fromOffset(14, 25)
                 cap.Size = UDim2.new(1, -28, 0, 34)
@@ -15888,7 +15889,7 @@ function EterniumUI:CreateWindow(options)
                 cap.AutoButtonColor = false
                 cap.ZIndex = 2
                 cap.Parent = row
-                local function fmt(n) return EterniumUI_FormatStep(n, st) end
+                local function fmt(n) return EterniumUI._Internal.EterniumUI_FormatStep(n, st) end
                 local renderedValue
                 local function refreshVisual()
                     local r = (mx - mn) == 0 and 0 or (obj.Value - mn) / (mx - mn)
@@ -15897,14 +15898,14 @@ function EterniumUI:CreateWindow(options)
                     vl.Text = fmt(obj.Value)
                     renderedValue = obj.Value
                 end
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     track.BackgroundColor3 = EterniumUI_Theme.Border
                     fill.BackgroundColor3 = EterniumUI_Theme.Accent
                     knob.BackgroundColor3 = EterniumUI_Theme.Accent
                     refreshVisual()
                 end, obj)
                 local function applyVisual(raw)
-                    local v = EterniumUI_Snap(raw, mn, mx, st)
+                    local v = EterniumUI._Internal.EterniumUI_Snap(raw, mn, mx, st)
                     obj.Value = v
                     if renderedValue == v then return end
                     refreshVisual()
@@ -15913,7 +15914,7 @@ function EterniumUI:CreateWindow(options)
                     if silent then lastCallbackValue = obj.Value; return end
                     if forceCallback or obj.Value ~= lastCallbackValue then
                         lastCallbackValue = obj.Value
-                        EterniumUI_SafeUserCall(cb, obj.Value)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(cb, obj.Value)
                         if obj.Flag and EterniumUI_Window.AutoSave then
                             EterniumUI_Window.ConfigData[id] = { type = "slider", value = obj.Value }
                             EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
@@ -15923,15 +15924,15 @@ function EterniumUI:CreateWindow(options)
                 local function fromPtr(x)
                     local w = track.AbsoluteSize.X
                     if w <= 0 then return obj.Value end
-                    return mn + EterniumUI_Clamp((x - track.AbsolutePosition.X) / w, 0, 1) * (mx - mn)
+                    return mn + EterniumUI._Internal.EterniumUI_Clamp((x - track.AbsolutePosition.X) / w, 0, 1) * (mx - mn)
                 end
                 cap.InputBegan:Connect(function(i)
                     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
                         applyVisual(fromPtr(i.Position.X))
-                        EterniumUI_StartPointer(i, function(event) applyVisual(fromPtr(event.Position.X)) end, function() applyFinal(false) end)
+                        EterniumUI._Internal.EterniumUI_StartPointer(i, function(event) applyVisual(fromPtr(event.Position.X)) end, function() applyFinal(false) end)
                     end
                 end)
-                EterniumUI_EnsureSliderDispatcher()
+                EterniumUI._Internal.EterniumUI_EnsureSliderDispatcher()
                 local function sliderInc()
                     applyVisual(obj.Value + st)
                     applyFinal(false)
@@ -15971,11 +15972,11 @@ function EterniumUI:CreateWindow(options)
                 editBtn.Parent = row
                 editBtn.MouseEnter:Connect(function()
                     valueHovered = true
-                    EterniumUI_Animate(vl, EterniumUI_Ease.Fast, { TextColor3 = EterniumUI_Theme.Accent }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(vl, EterniumUI_Ease.Fast, { TextColor3 = EterniumUI_Theme.Accent }):Play()
                 end)
                 editBtn.MouseLeave:Connect(function()
                     valueHovered = false
-                    EterniumUI_Animate(vl, EterniumUI_Ease.Fast, { TextColor3 = EterniumUI_Theme.TextDim }):Play()
+                    EterniumUI._Internal.EterniumUI_Animate(vl, EterniumUI_Ease.Fast, { TextColor3 = EterniumUI_Theme.TextDim }):Play()
                 end)
                 local editingBox
                 editBtn.Activated:Connect(function()
@@ -15993,7 +15994,7 @@ function EterniumUI:CreateWindow(options)
                     box.TextXAlignment = Enum.TextXAlignment.Right
                     box.ZIndex = 4
                     box.Parent = row
-                    EterniumUI_AddRadius(box, 4)
+                    EterniumUI._Internal.EterniumUI_AddRadius(box, 4)
                     vl.Visible = false
                     editBtn.Visible = false
                     box:CaptureFocus()
@@ -16022,7 +16023,7 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddRangeSlider(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local mn, mx, st = tonumber(o.Min) or 0, tonumber(o.Max) or 100, tonumber(o.Step) or 1
                 if mn > mx then mn, mx = mx, mn end
@@ -16035,26 +16036,26 @@ function EterniumUI:CreateWindow(options)
                     Id = id, Flag = o.Flag, Type = "range",
                     Default = { (type(o.Default) == "table" and o.Default[1]) or mn, (type(o.Default) == "table" and o.Default[2]) or mx }
                 }
-                obj.MinValue = EterniumUI_Snap(obj.MinValue, mn, mx, st)
-                obj.MaxValue = EterniumUI_Snap(obj.MaxValue, mn, mx, st)
+                obj.MinValue = EterniumUI._Internal.EterniumUI_Snap(obj.MinValue, mn, mx, st)
+                obj.MaxValue = EterniumUI._Internal.EterniumUI_Snap(obj.MaxValue, mn, mx, st)
                 if obj.MinValue > obj.MaxValue then obj.MinValue, obj.MaxValue = obj.MaxValue, obj.MinValue end
                 obj.Default = { obj.MinValue, obj.MaxValue }
                 local lastCallbackMin = obj.MinValue
                 local lastCallbackMax = obj.MaxValue
-                local row = EterniumUI_NewRow(page, 62, obj)
+                local row = EterniumUI._Internal.EterniumUI_NewRow(page, 62, obj)
                 local tl = Instance.new("TextLabel")
                 tl.Position = UDim2.fromOffset(14, 11)
                 tl.Size = UDim2.new(0.55, -22, 0, 16)
                 tl.BackgroundTransparency = 1
-                tl.Text = EterniumUI_TranslateText(o.Title or "Range")
+                tl.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title or "Range")
                 obj._titleLabel = tl
                 tl.Font = EterniumUI_Brand.FontMedium; tl.TextSize = EterniumUI_Visual.ControlText; tl.TextColor3 = EterniumUI_Theme.Text
                 tl.TextXAlignment = Enum.TextXAlignment.Left; tl.TextTruncate = Enum.TextTruncate.AtEnd
                 tl.Parent = row
-                EterniumUI_BindText(tl, "Text", o.Title or "Range", row, function(translated)
-                    EterniumUI_SetSearchText(row, translated, EterniumUI_TranslateText(o.Description), o.Title or "Range", o.Description)
+                EterniumUI._Internal.EterniumUI_BindText(tl, "Text", o.Title or "Range", row, function(translated)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(row, translated, EterniumUI._Internal.EterniumUI_TranslateText(o.Description), o.Title or "Range", o.Description)
                 end)
-                EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
                 local vl = Instance.new("TextLabel")
                 vl.AnchorPoint = Vector2.new(1, 0)
                 vl.Position = UDim2.new(1, -14, 0, 9)
@@ -16065,19 +16066,19 @@ function EterniumUI:CreateWindow(options)
                 vl.TextXAlignment = Enum.TextXAlignment.Right
                 vl.TextTruncate = Enum.TextTruncate.AtEnd
                 vl.Parent = row
-                EterniumUI_Paint(function() vl.TextColor3 = EterniumUI_Theme.TextDim end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() vl.TextColor3 = EterniumUI_Theme.TextDim end, obj)
                 local track = Instance.new("Frame")
                 track.Position = UDim2.fromOffset(14, 39)
                 track.Size = UDim2.new(1, -28, 0, 6)
                 track.BackgroundColor3 = EterniumUI_Theme.Border
                 track.BorderSizePixel = 0
                 track.Parent = row
-                EterniumUI_AddRadius(track, 3)
+                EterniumUI._Internal.EterniumUI_AddRadius(track, 3)
                 local fill = Instance.new("Frame")
                 fill.BackgroundColor3 = EterniumUI_Theme.Accent
                 fill.BorderSizePixel = 0
                 fill.Parent = track
-                EterniumUI_AddRadius(fill, 3)
+                EterniumUI._Internal.EterniumUI_AddRadius(fill, 3)
                 local knobMin = Instance.new("Frame")
                 knobMin.AnchorPoint = Vector2.new(0.5, 0.5)
                 knobMin.Size = UDim2.fromOffset(14, 14)
@@ -16085,7 +16086,7 @@ function EterniumUI:CreateWindow(options)
                 knobMin.BorderSizePixel = 0
                 knobMin.ZIndex = 2
                 knobMin.Parent = track
-                EterniumUI_AddRadius(knobMin, 7)
+                EterniumUI._Internal.EterniumUI_AddRadius(knobMin, 7)
                 local knobMax = Instance.new("Frame")
                 knobMax.AnchorPoint = Vector2.new(0.5, 0.5)
                 knobMax.Size = UDim2.fromOffset(14, 14)
@@ -16093,7 +16094,7 @@ function EterniumUI:CreateWindow(options)
                 knobMax.BorderSizePixel = 0
                 knobMax.ZIndex = 2
                 knobMax.Parent = track
-                EterniumUI_AddRadius(knobMax, 7)
+                EterniumUI._Internal.EterniumUI_AddRadius(knobMax, 7)
                 local cap = Instance.new("TextButton")
                 cap.Position = UDim2.fromOffset(14, 25)
                 cap.Size = UDim2.new(1, -28, 0, 34)
@@ -16102,7 +16103,7 @@ function EterniumUI:CreateWindow(options)
                 cap.AutoButtonColor = false
                 cap.ZIndex = 3
                 cap.Parent = row
-                local function fmt(n) return EterniumUI_FormatStep(n, st) end
+                local function fmt(n) return EterniumUI._Internal.EterniumUI_FormatStep(n, st) end
                 local renderedMin, renderedMax
                 local function refreshVisual()
                     local rMin = (mx - mn) == 0 and 0 or (obj.MinValue - mn) / (mx - mn)
@@ -16114,7 +16115,7 @@ function EterniumUI:CreateWindow(options)
                     vl.Text = fmt(obj.MinValue) .. " - " .. fmt(obj.MaxValue)
                     renderedMin, renderedMax = obj.MinValue, obj.MaxValue
                 end
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     track.BackgroundColor3 = EterniumUI_Theme.Border
                     fill.BackgroundColor3 = EterniumUI_Theme.Accent
                     knobMin.BackgroundColor3 = EterniumUI_Theme.Accent
@@ -16122,13 +16123,13 @@ function EterniumUI:CreateWindow(options)
                     refreshVisual()
                 end, obj)
                 local function applyVisualMin(raw)
-                    local v = math.min(EterniumUI_Snap(raw, mn, mx, st), obj.MaxValue)
+                    local v = math.min(EterniumUI._Internal.EterniumUI_Snap(raw, mn, mx, st), obj.MaxValue)
                     obj.MinValue = v
                     if renderedMin == obj.MinValue and renderedMax == obj.MaxValue then return end
                     refreshVisual()
                 end
                 local function applyVisualMax(raw)
-                    local v = math.max(EterniumUI_Snap(raw, mn, mx, st), obj.MinValue)
+                    local v = math.max(EterniumUI._Internal.EterniumUI_Snap(raw, mn, mx, st), obj.MinValue)
                     obj.MaxValue = v
                     if renderedMin == obj.MinValue and renderedMax == obj.MaxValue then return end
                     refreshVisual()
@@ -16138,7 +16139,7 @@ function EterniumUI:CreateWindow(options)
                         if obj.MinValue ~= lastCallbackMin or obj.MaxValue ~= lastCallbackMax then
                             lastCallbackMin = obj.MinValue
                             lastCallbackMax = obj.MaxValue
-                            EterniumUI_SafeUserCall(cb, { obj.MinValue, obj.MaxValue })
+                            EterniumUI._Internal.EterniumUI_SafeUserCall(cb, { obj.MinValue, obj.MaxValue })
                             if obj.Flag and EterniumUI_Window.AutoSave then
                                 EterniumUI_Window.ConfigData[id] = { type = "range", value = { obj.MinValue, obj.MaxValue } }
                                 EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
@@ -16149,7 +16150,7 @@ function EterniumUI:CreateWindow(options)
                 local function fromPtr(x)
                     local w = track.AbsoluteSize.X
                     if w <= 0 then return 0 end
-                    return mn + EterniumUI_Clamp((x - track.AbsolutePosition.X) / w, 0, 1) * (mx - mn)
+                    return mn + EterniumUI._Internal.EterniumUI_Clamp((x - track.AbsolutePosition.X) / w, 0, 1) * (mx - mn)
                 end
                 cap.InputBegan:Connect(function(i)
                     if i.UserInputType ~= Enum.UserInputType.MouseButton1 and i.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -16157,18 +16158,18 @@ function EterniumUI:CreateWindow(options)
                     local useMin = math.abs(value - obj.MinValue) <= math.abs(value - obj.MaxValue)
                     local apply = useMin and applyVisualMin or applyVisualMax
                     apply(value)
-                    EterniumUI_StartPointer(i, function(event) apply(fromPtr(event.Position.X)) end, function() applyFinal(false) end)
+                    EterniumUI._Internal.EterniumUI_StartPointer(i, function(event) apply(fromPtr(event.Position.X)) end, function() applyFinal(false) end)
                 end)
                 function obj:Set(values, silent)
                     if type(values) == "table" then
-                        local low = EterniumUI_Snap(values[1] or mn, mn, mx, st)
-                        local high = EterniumUI_Snap(values[2] or mx, mn, mx, st)
+                        local low = EterniumUI._Internal.EterniumUI_Snap(values[1] or mn, mn, mx, st)
+                        local high = EterniumUI._Internal.EterniumUI_Snap(values[2] or mx, mn, mx, st)
                         obj.MinValue, obj.MaxValue = math.min(low, high), math.max(low, high)
                     end
                     lastCallbackMin, lastCallbackMax = obj.MinValue, obj.MaxValue
                     refreshVisual()
                     if not silent then
-                        EterniumUI_SafeUserCall(cb, { obj.MinValue, obj.MaxValue })
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(cb, { obj.MinValue, obj.MaxValue })
                         if obj.Flag and EterniumUI_Window.AutoSave then
                             EterniumUI_Window.ConfigData[id] = { type = "range", value = { obj.MinValue, obj.MaxValue } }
                             EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
@@ -16190,11 +16191,11 @@ function EterniumUI:CreateWindow(options)
                 holder.BackgroundColor3 = EterniumUI_Theme.Card
                 holder.BorderSizePixel = 0
                 holder.ClipsDescendants = true
-                EterniumUI_LayoutChild(page, holder)
-                EterniumUI_AddRadius(holder, "Theme")
-                EterniumUI_AddStroke(holder, EterniumUI_Theme.Border)
-                EterniumUI_RegTrans(holder)
-                EterniumUI_Paint(function() holder.BackgroundColor3 = EterniumUI_Theme.Card end)
+                EterniumUI._Internal.EterniumUI_LayoutChild(page, holder)
+                EterniumUI._Internal.EterniumUI_AddRadius(holder, "Theme")
+                EterniumUI._Internal.EterniumUI_AddStroke(holder, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_RegTrans(holder)
+                EterniumUI._Internal.EterniumUI_Paint(function() holder.BackgroundColor3 = EterniumUI_Theme.Card end)
                 if o.Image then
                     local img = Instance.new("ImageLabel")
                     img.Size = UDim2.new(1, 0, 1, 0)
@@ -16202,7 +16203,7 @@ function EterniumUI:CreateWindow(options)
                     img.Image = o.Image
                     img.ScaleType = Enum.ScaleType.Crop
                     img.Parent = holder
-                    EterniumUI_AddRadius(img, "Theme")
+                    EterniumUI._Internal.EterniumUI_AddRadius(img, "Theme")
                 end
                 local titleLbl, subLbl
                 if o.Title then
@@ -16210,42 +16211,42 @@ function EterniumUI:CreateWindow(options)
                     titleLbl.Size = UDim2.new(1, -20, 0, 22)
                     titleLbl.Position = UDim2.new(0, 14, 0, 12)
                     titleLbl.BackgroundTransparency = 1
-                    titleLbl.Text = EterniumUI_TranslateText(o.Title)
+                    titleLbl.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title)
                     titleLbl.Font = EterniumUI_Brand.Font
                     titleLbl.TextSize = 16
                     titleLbl.TextColor3 = o.TextColor or EterniumUI_Theme.Text
                     titleLbl.TextXAlignment = Enum.TextXAlignment.Left
                     titleLbl.Parent = holder
-                    EterniumUI_Paint(function() titleLbl.TextColor3 = o.TextColor or EterniumUI_Theme.Text end)
+                    EterniumUI._Internal.EterniumUI_Paint(function() titleLbl.TextColor3 = o.TextColor or EterniumUI_Theme.Text end)
                 end
                 if o.SubTitle then
                     subLbl = Instance.new("TextLabel")
                     subLbl.Size = UDim2.new(1, -20, 0, 16)
                     subLbl.Position = UDim2.new(0, 14, 0, 36)
                     subLbl.BackgroundTransparency = 1
-                    subLbl.Text = EterniumUI_TranslateText(o.SubTitle)
+                    subLbl.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.SubTitle)
                     subLbl.Font = EterniumUI_Brand.FontBody
                     subLbl.TextSize = 12
                     subLbl.TextColor3 = o.SubColor or EterniumUI_Theme.TextDim
                     subLbl.TextXAlignment = Enum.TextXAlignment.Left
                     subLbl.Parent = holder
-                    EterniumUI_Paint(function() subLbl.TextColor3 = o.SubColor or EterniumUI_Theme.TextDim end)
+                    EterniumUI._Internal.EterniumUI_Paint(function() subLbl.TextColor3 = o.SubColor or EterniumUI_Theme.TextDim end)
                 end
                 local titleSource, subSource = o.Title or "", o.SubTitle or ""
                 local function updateSearch()
-                    EterniumUI_SetSearchText(holder, titleLbl and titleLbl.Text or "", subLbl and subLbl.Text or "", titleSource, subSource)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(holder, titleLbl and titleLbl.Text or "", subLbl and subLbl.Text or "", titleSource, subSource)
                 end
-                local titleBinding = titleLbl and EterniumUI_BindText(titleLbl, "Text", titleSource, holder, updateSearch)
-                local subBinding = subLbl and EterniumUI_BindText(subLbl, "Text", subSource, holder, updateSearch)
+                local titleBinding = titleLbl and EterniumUI._Internal.EterniumUI_BindText(titleLbl, "Text", titleSource, holder, updateSearch)
+                local subBinding = subLbl and EterniumUI._Internal.EterniumUI_BindText(subLbl, "Text", subSource, holder, updateSearch)
                 if not titleLbl and not subLbl then updateSearch() end
                 local obj = {}
                 function obj:SetTitle(x)
                     titleSource = x or ""
-                    if titleBinding then EterniumUI_SetTextSource(titleBinding, titleSource) else updateSearch() end
+                    if titleBinding then EterniumUI._Internal.EterniumUI_SetTextSource(titleBinding, titleSource) else updateSearch() end
                 end
                 function obj:SetSubtitle(x)
                     subSource = x or ""
-                    if subBinding then EterniumUI_SetTextSource(subBinding, subSource) else updateSearch() end
+                    if subBinding then EterniumUI._Internal.EterniumUI_SetTextSource(subBinding, subSource) else updateSearch() end
                 end
                 obj._holder = holder
                 return obj
@@ -16253,20 +16254,20 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddDropdown(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local values = o.Values or o.Options or {}
                 local cb = o.Callback or function() end
                 local multi = o.Multi == true
                 local function displayValue(value)
                     local text = tostring(value)
-                    return o.TranslateValues == false and text or EterniumUI_TranslateText(text)
+                    return o.TranslateValues == false and text or EterniumUI._Internal.EterniumUI_TranslateText(text)
                 end
                 local id = o.Flag or o.Id or o.Title or "dropdown_" .. os.clock()
                 local defaultVal
                 if multi then
                     if type(o.Default) == "table" then
-                        defaultVal = EterniumUI_Copy(o.Default)
+                        defaultVal = EterniumUI._Internal.EterniumUI_Copy(o.Default)
                     elseif o.Default ~= nil then
                         defaultVal = { o.Default }
                     else
@@ -16276,13 +16277,13 @@ function EterniumUI:CreateWindow(options)
                     defaultVal = o.Default
                 end
                 local obj = {
-                    Value = multi and EterniumUI_Copy(defaultVal) or defaultVal,
+                    Value = multi and EterniumUI._Internal.EterniumUI_Copy(defaultVal) or defaultVal,
                     Id = id, Flag = o.Flag,
                     Type = multi and "multi" or "dropdown",
-                    Default = multi and EterniumUI_Copy(defaultVal) or defaultVal
+                    Default = multi and EterniumUI._Internal.EterniumUI_Copy(defaultVal) or defaultVal
                 }
-                local row = EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj)
-                local titleLabel, descriptionLabel = EterniumUI_RowTitle(row, o.Title or "Dropdown", o.Description, 200, obj)
+                local row = EterniumUI._Internal.EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj)
+                local titleLabel, descriptionLabel = EterniumUI._Internal.EterniumUI_RowTitle(row, o.Title or "Dropdown", o.Description, 200, obj)
                 local trigger = Instance.new("TextButton")
                 trigger.Size = UDim2.fromOffset(170, 28)
                 trigger.Position = UDim2.new(1, -184, 0.5, -14)
@@ -16292,9 +16293,9 @@ function EterniumUI:CreateWindow(options)
                 trigger.AutoButtonColor = false
                 trigger.Parent = row
                 EterniumUI_ResponsiveRow(data, row, titleLabel, descriptionLabel, trigger)
-                local tst = EterniumUI_AddStroke(trigger, EterniumUI_Theme.Border)
-                EterniumUI_AddRadius(trigger, "Theme")
-                EterniumUI_RegTrans(trigger)
+                local tst = EterniumUI._Internal.EterniumUI_AddStroke(trigger, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_AddRadius(trigger, "Theme")
+                EterniumUI._Internal.EterniumUI_RegTrans(trigger)
                 local trigText = Instance.new("TextLabel")
                 trigText.Size = UDim2.new(1, -34, 1, 0)
                 trigText.Position = UDim2.fromOffset(12, 0)
@@ -16314,21 +16315,21 @@ function EterniumUI:CreateWindow(options)
                         trigText.Text = obj.Value == nil and EterniumUI_Locale.None or displayValue(obj.Value)
                     end
                 end
-                EterniumUI_BindLocaleRefresh(row, updateTrigger)
-                local sign = EterniumUI_CreateIcon(trigger, "chevron-down", 14)
+                EterniumUI._Internal.EterniumUI_BindLocaleRefresh(row, updateTrigger)
+                local sign = EterniumUI._Internal.EterniumUI_CreateIcon(trigger, "chevron-down", 14)
                 if sign then
                     sign.AnchorPoint = Vector2.new(1, 0.5)
                     sign.Position = UDim2.new(1, -8, 0.5, 0)
                     sign.ImageColor3 = EterniumUI_Theme.TextDim
                 end
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     trigger.BackgroundColor3 = EterniumUI_Theme.Background
                     trigText.TextColor3 = EterniumUI_Theme.Text
                     if (multi and #obj.Value == 0) or (not multi and obj.Value == nil) then trigText.Text = EterniumUI_Locale.None end
                     if sign and sign:IsA("ImageLabel") then sign.ImageColor3 = EterniumUI_Theme.TextDim end
                 end, obj)
-                trigger.MouseEnter:Connect(function() EterniumUI_Animate(tst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
-                trigger.MouseLeave:Connect(function() EterniumUI_Animate(tst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
+                trigger.MouseEnter:Connect(function() EterniumUI._Internal.EterniumUI_Animate(tst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.BorderHover }):Play() end)
+                trigger.MouseLeave:Connect(function() EterniumUI._Internal.EterniumUI_Animate(tst, EterniumUI_Ease.Fast, { Color = EterniumUI_Theme.Border }):Play() end)
                 local entry = {
                     trigger = trigger,
                     sign = sign,
@@ -16352,9 +16353,9 @@ function EterniumUI:CreateWindow(options)
                             end
                             if not found then table.insert(obj.Value, v) end
                             updateTrigger()
-                            EterniumUI_SafeUserCall(cb, EterniumUI_Copy(obj.Value))
+                            EterniumUI._Internal.EterniumUI_SafeUserCall(cb, EterniumUI._Internal.EterniumUI_Copy(obj.Value))
                             if obj.Flag and EterniumUI_Window.AutoSave then
-                                EterniumUI_Window.ConfigData[id] = { type = "multi", value = EterniumUI_Copy(obj.Value) }
+                                EterniumUI_Window.ConfigData[id] = { type = "multi", value = EterniumUI._Internal.EterniumUI_Copy(obj.Value) }
                                 EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
                             end
                         else
@@ -16364,26 +16365,26 @@ function EterniumUI:CreateWindow(options)
                 }
                 function obj:Set(v, silent)
                     if multi then
-                        obj.Value = type(v) == "table" and EterniumUI_Copy(v) or {}
+                        obj.Value = type(v) == "table" and EterniumUI._Internal.EterniumUI_Copy(v) or {}
                     else
                         obj.Value = v
                     end
                     updateTrigger()
                     if EterniumUI_DropdownCurrent == entry and entry.refreshTheme then entry.refreshTheme() end
                     if not silent then
-                        EterniumUI_SafeUserCall(cb, multi and EterniumUI_Copy(obj.Value) or obj.Value)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(cb, multi and EterniumUI._Internal.EterniumUI_Copy(obj.Value) or obj.Value)
                         if obj.Flag and EterniumUI_Window.AutoSave then
-                            EterniumUI_Window.ConfigData[id] = { type = multi and "multi" or "dropdown", value = multi and EterniumUI_Copy(obj.Value) or obj.Value }
+                            EterniumUI_Window.ConfigData[id] = { type = multi and "multi" or "dropdown", value = multi and EterniumUI._Internal.EterniumUI_Copy(obj.Value) or obj.Value }
                             EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
                         end
                     end
                 end
                 function obj:SetValues(newValues)
                     values = type(newValues) == "table" and newValues or {}
-                    if EterniumUI_DropdownCurrent == entry then EterniumUI_CloseDropdown() end
+                    if EterniumUI_DropdownCurrent == entry then EterniumUI._Internal.EterniumUI_CloseDropdown() end
                 end
                 obj.getValues = function() return values end
-                trigger.Activated:Connect(function() EterniumUI_OpenDropdown(entry) end)
+                trigger.Activated:Connect(function() EterniumUI._Internal.EterniumUI_OpenDropdown(entry) end)
                 EterniumUI_Window:_RegisterElement(obj)
                 obj._row = row
                 return obj
@@ -16391,13 +16392,13 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddInput(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local cb = o.Callback or function() end
                 local id = o.Flag or o.Id or o.Title or "input_" .. os.clock()
                 local obj = { Value = o.Default or "", Id = id, Flag = o.Flag, Type = "input", Default = o.Default or "" }
-                local row = EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj)
-                local titleLabel, descriptionLabel = EterniumUI_RowTitle(row, o.Title or "Input", o.Description, 200, obj)
+                local row = EterniumUI._Internal.EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj)
+                local titleLabel, descriptionLabel = EterniumUI._Internal.EterniumUI_RowTitle(row, o.Title or "Input", o.Description, 200, obj)
                 local box = Instance.new("TextBox")
                 box.Size = UDim2.fromOffset(170, 28)
                 box.Position = UDim2.new(1, -184, 0.5, -14)
@@ -16407,17 +16408,17 @@ function EterniumUI:CreateWindow(options)
                 box.Font = EterniumUI_Brand.FontMono
                 box.TextSize = 12
                 box.TextColor3 = EterniumUI_Theme.Text
-                box.PlaceholderText = EterniumUI_TranslateText(o.Placeholder or "...")
+                box.PlaceholderText = EterniumUI._Internal.EterniumUI_TranslateText(o.Placeholder or "...")
                 box.PlaceholderColor3 = EterniumUI_Theme.TextDim
                 box.TextXAlignment = Enum.TextXAlignment.Left
                 box.ClearTextOnFocus = false
                 box.Parent = row
-                EterniumUI_BindText(box, "PlaceholderText", o.Placeholder or "...", row)
+                EterniumUI._Internal.EterniumUI_BindText(box, "PlaceholderText", o.Placeholder or "...", row)
                 EterniumUI_ResponsiveRow(data, row, titleLabel, descriptionLabel, box)
-                local bst = EterniumUI_AddStroke(box, EterniumUI_Theme.Border)
-                EterniumUI_AddRadius(box, "Theme")
-                EterniumUI_RegTrans(box)
-                EterniumUI_Paint(function()
+                local bst = EterniumUI._Internal.EterniumUI_AddStroke(box, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_AddRadius(box, "Theme")
+                EterniumUI._Internal.EterniumUI_RegTrans(box)
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     box.BackgroundColor3 = EterniumUI_Theme.Background
                     box.TextColor3 = EterniumUI_Theme.Text
                     box.PlaceholderColor3 = EterniumUI_Theme.TextDim
@@ -16425,8 +16426,8 @@ function EterniumUI:CreateWindow(options)
                 end, obj)
                 local bpad = Instance.new("UIPadding")
                 bpad.PaddingLeft = UDim.new(0, 10); bpad.PaddingRight = UDim.new(0, 10); bpad.Parent = box
-                EterniumUI_Connect(box, box.Focused, function() bst.Color = EterniumUI_Theme.Accent end)
-                EterniumUI_Connect(box, box.FocusLost, function()
+                EterniumUI._Internal.EterniumUI_Connect(box, box.Focused, function() bst.Color = EterniumUI_Theme.Accent end)
+                EterniumUI._Internal.EterniumUI_Connect(box, box.FocusLost, function()
                     bst.Color = EterniumUI_Theme.Border
                     obj:Set(box.Text, false)
                 end)
@@ -16434,7 +16435,7 @@ function EterniumUI:CreateWindow(options)
                     obj.Value = t or ""
                     box.Text = obj.Value
                     if not silent then
-                        EterniumUI_SafeUserCall(cb, obj.Value)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(cb, obj.Value)
                         if obj.Flag and EterniumUI_Window.AutoSave then
                             EterniumUI_Window.ConfigData[id] = { type = "input", value = t }
                             EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
@@ -16449,7 +16450,7 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddTextArea(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local cb = o.Callback or function() end
                 local id = o.Flag or o.Id or o.Title or "textarea_" .. os.clock()
@@ -16458,20 +16459,20 @@ function EterniumUI:CreateWindow(options)
                 row.Size = UDim2.new(1, 0, 0, 116)
                 row.BackgroundTransparency = 1
                 row.BorderSizePixel = 0
-                EterniumUI_LayoutChild(page, row)
+                EterniumUI._Internal.EterniumUI_LayoutChild(page, row)
                 local tl = Instance.new("TextLabel")
                 tl.Position = UDim2.fromOffset(14, 11)
                 tl.Size = UDim2.new(1, -24, 0, 16)
                 tl.BackgroundTransparency = 1
-                tl.Text = EterniumUI_TranslateText(o.Title or "Text Area")
+                tl.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title or "Text Area")
                 obj._titleLabel = tl
                 tl.Font = EterniumUI_Brand.FontMedium; tl.TextSize = EterniumUI_Visual.ControlText; tl.TextColor3 = EterniumUI_Theme.Text
                 tl.TextXAlignment = Enum.TextXAlignment.Left
                 tl.Parent = row
-                EterniumUI_BindText(tl, "Text", o.Title or "Text Area", row, function(translated)
-                    EterniumUI_SetSearchText(row, translated, EterniumUI_TranslateText(o.Description), o.Title or "Text Area", o.Description)
+                EterniumUI._Internal.EterniumUI_BindText(tl, "Text", o.Title or "Text Area", row, function(translated)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(row, translated, EterniumUI._Internal.EterniumUI_TranslateText(o.Description), o.Title or "Text Area", o.Description)
                 end)
-                EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
                 local box = Instance.new("TextBox")
                 box.Size = UDim2.new(1, -28, 0, 76)
                 box.Position = UDim2.fromOffset(14, 34)
@@ -16479,7 +16480,7 @@ function EterniumUI:CreateWindow(options)
                 box.BorderSizePixel = 0
                 box.Text = obj.Value
                 box.Font = EterniumUI_Brand.FontMono; box.TextSize = 12; box.TextColor3 = EterniumUI_Theme.Text
-                box.PlaceholderText = EterniumUI_TranslateText(o.Placeholder or "...")
+                box.PlaceholderText = EterniumUI._Internal.EterniumUI_TranslateText(o.Placeholder or "...")
                 box.PlaceholderColor3 = EterniumUI_Theme.TextDim
                 box.TextXAlignment = Enum.TextXAlignment.Left
                 box.TextYAlignment = Enum.TextYAlignment.Top
@@ -16487,11 +16488,11 @@ function EterniumUI:CreateWindow(options)
                 box.ClearTextOnFocus = false
                 box.MultiLine = true
                 box.Parent = row
-                EterniumUI_BindText(box, "PlaceholderText", o.Placeholder or "...", row)
-                local bst = EterniumUI_AddStroke(box, EterniumUI_Theme.Border)
-                EterniumUI_AddRadius(box, "Theme")
-                EterniumUI_RegTrans(box)
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_BindText(box, "PlaceholderText", o.Placeholder or "...", row)
+                local bst = EterniumUI._Internal.EterniumUI_AddStroke(box, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_AddRadius(box, "Theme")
+                EterniumUI._Internal.EterniumUI_RegTrans(box)
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     box.BackgroundColor3 = EterniumUI_Theme.Background
                     box.TextColor3 = EterniumUI_Theme.Text
                     box.PlaceholderColor3 = EterniumUI_Theme.TextDim
@@ -16500,8 +16501,8 @@ function EterniumUI:CreateWindow(options)
                 local bpad = Instance.new("UIPadding")
                 bpad.PaddingLeft = UDim.new(0, 10); bpad.PaddingRight = UDim.new(0, 10)
                 bpad.PaddingTop = UDim.new(0, 8); bpad.PaddingBottom = UDim.new(0, 8); bpad.Parent = box
-                EterniumUI_Connect(box, box.Focused, function() bst.Color = EterniumUI_Theme.Accent end)
-                EterniumUI_Connect(box, box.FocusLost, function()
+                EterniumUI._Internal.EterniumUI_Connect(box, box.Focused, function() bst.Color = EterniumUI_Theme.Accent end)
+                EterniumUI._Internal.EterniumUI_Connect(box, box.FocusLost, function()
                     bst.Color = EterniumUI_Theme.Border
                     obj:Set(box.Text, false)
                 end)
@@ -16509,7 +16510,7 @@ function EterniumUI:CreateWindow(options)
                     obj.Value = t or ""
                     box.Text = obj.Value
                     if not silent then
-                        EterniumUI_SafeUserCall(cb, obj.Value)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(cb, obj.Value)
                         if obj.Flag and EterniumUI_Window.AutoSave then
                             EterniumUI_Window.ConfigData[id] = { type = "textarea", value = t }
                             EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
@@ -16524,23 +16525,23 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddProgressBar(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 local obj = { Value = o.Default or 0 }
-                local row = EterniumUI_NewRow(page, 50, obj)
+                local row = EterniumUI._Internal.EterniumUI_NewRow(page, 50, obj)
                 local tl = Instance.new("TextLabel")
                 tl.Position = UDim2.fromOffset(14, 11)
                 tl.Size = UDim2.new(0.7, -22, 0, 16)
                 tl.BackgroundTransparency = 1
-                tl.Text = EterniumUI_TranslateText(o.Title or "Progress")
+                tl.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title or "Progress")
                 obj._titleLabel = tl
                 tl.Font = EterniumUI_Brand.FontMedium; tl.TextSize = EterniumUI_Visual.ControlText; tl.TextColor3 = EterniumUI_Theme.Text
                 tl.TextXAlignment = Enum.TextXAlignment.Left
                 tl.TextTruncate = Enum.TextTruncate.AtEnd
                 tl.Parent = row
-                EterniumUI_BindText(tl, "Text", o.Title or "Progress", row, function(translated)
-                    EterniumUI_SetSearchText(row, translated, EterniumUI_TranslateText(o.Description), o.Title or "Progress", o.Description)
+                EterniumUI._Internal.EterniumUI_BindText(tl, "Text", o.Title or "Progress", row, function(translated)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(row, translated, EterniumUI._Internal.EterniumUI_TranslateText(o.Description), o.Title or "Progress", o.Description)
                 end)
-                EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() tl.TextColor3 = EterniumUI_Theme.Text end, obj)
                 local vl = Instance.new("TextLabel")
                 vl.AnchorPoint = Vector2.new(1, 0)
                 vl.Position = UDim2.new(1, -14, 0, 11)
@@ -16551,27 +16552,27 @@ function EterniumUI:CreateWindow(options)
                 vl.TextTruncate = Enum.TextTruncate.AtEnd
                 vl.Text = tostring(obj.Value) .. "%"
                 vl.Parent = row
-                EterniumUI_Paint(function() vl.TextColor3 = EterniumUI_Theme.Accent end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() vl.TextColor3 = EterniumUI_Theme.Accent end, obj)
                 local track = Instance.new("Frame")
                 track.Position = UDim2.fromOffset(14, 34)
                 track.Size = UDim2.new(1, -28, 0, 4)
                 track.BackgroundColor3 = EterniumUI_Theme.Border
                 track.BorderSizePixel = 0
                 track.Parent = row
-                EterniumUI_AddRadius(track, 2)
+                EterniumUI._Internal.EterniumUI_AddRadius(track, 2)
                 local fill = Instance.new("Frame")
                 fill.Size = UDim2.new(obj.Value / 100, 0, 1, 0)
                 fill.BackgroundColor3 = EterniumUI_Theme.Accent
                 fill.BorderSizePixel = 0
                 fill.Parent = track
-                EterniumUI_AddRadius(fill, 2)
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_AddRadius(fill, 2)
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     track.BackgroundColor3 = EterniumUI_Theme.Border
                     fill.BackgroundColor3 = EterniumUI_Theme.Accent
                 end, obj)
                 function obj:Set(val)
-                    obj.Value = EterniumUI_Clamp(val, 0, 100)
-                    EterniumUI_Animate(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quint), { Size = UDim2.new(obj.Value / 100, 0, 1, 0) }):Play()
+                    obj.Value = EterniumUI._Internal.EterniumUI_Clamp(val, 0, 100)
+                    EterniumUI._Internal.EterniumUI_Animate(fill, TweenInfo.new(0.2, Enum.EasingStyle.Quint), { Size = UDim2.new(obj.Value / 100, 0, 1, 0) }):Play()
                     vl.Text = tostring(obj.Value) .. "%"
                 end
                 obj._row = row
@@ -16580,7 +16581,7 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddColorPicker(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local cb = o.Callback or function() end
                 local id = o.Flag or o.Id or o.Title or "color_" .. os.clock()
@@ -16592,7 +16593,7 @@ function EterniumUI:CreateWindow(options)
                 local ROW_H = EterniumUI_Visual.RowHeight
                 local BODY_H = 184
 
-                local row = EterniumUI_NewRow(page, ROW_H, obj)
+                local row = EterniumUI._Internal.EterniumUI_NewRow(page, ROW_H, obj)
 
                 local header = Instance.new("TextButton")
                 header.Text = ""
@@ -16607,17 +16608,17 @@ function EterniumUI:CreateWindow(options)
                 lbl.Position = UDim2.fromOffset(14, 0)
                 lbl.Size = UDim2.new(1, -80, 1, 0)
                 lbl.BackgroundTransparency = 1
-                lbl.Text = EterniumUI_TranslateText(o.Title or "Color")
+                lbl.Text = EterniumUI._Internal.EterniumUI_TranslateText(o.Title or "Color")
                 obj._titleLabel = lbl
                 lbl.Font = EterniumUI_Brand.FontMedium
                 lbl.TextSize = EterniumUI_Visual.ControlText
                 lbl.TextColor3 = EterniumUI_Theme.Text
                 lbl.TextXAlignment = Enum.TextXAlignment.Left
                 lbl.Parent = header
-                EterniumUI_BindText(lbl, "Text", o.Title or "Color", row, function(translated)
-                    EterniumUI_SetSearchText(row, translated, EterniumUI_TranslateText(o.Description), o.Title or "Color", o.Description)
+                EterniumUI._Internal.EterniumUI_BindText(lbl, "Text", o.Title or "Color", row, function(translated)
+                    EterniumUI._Internal.EterniumUI_SetSearchText(row, translated, EterniumUI._Internal.EterniumUI_TranslateText(o.Description), o.Title or "Color", o.Description)
                 end)
-                EterniumUI_Paint(function() lbl.TextColor3 = EterniumUI_Theme.Text end, obj)
+                EterniumUI._Internal.EterniumUI_Paint(function() lbl.TextColor3 = EterniumUI_Theme.Text end, obj)
 
                 local swatch = Instance.new("Frame")
                 swatch.AnchorPoint = Vector2.new(1, 0.5)
@@ -16626,16 +16627,16 @@ function EterniumUI:CreateWindow(options)
                 swatch.BackgroundColor3 = def
                 swatch.BorderSizePixel = 0
                 swatch.Parent = header
-                EterniumUI_AddStroke(swatch, EterniumUI_Theme.Border)
-                EterniumUI_AddRadius(swatch, "Theme")
+                EterniumUI._Internal.EterniumUI_AddStroke(swatch, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_AddRadius(swatch, "Theme")
 
-                local chev = EterniumUI_CreateIcon(header, "chevron-down", 14)
+                local chev = EterniumUI._Internal.EterniumUI_CreateIcon(header, "chevron-down", 14)
                 if chev then
                     chev.AnchorPoint = Vector2.new(1, 0.5)
                     chev.Position = UDim2.new(1, -14, 0.5, 0)
                     chev.ImageColor3 = EterniumUI_Theme.TextDim
                 end
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     if chev and chev:IsA("ImageLabel") then chev.ImageColor3 = EterniumUI_Theme.TextDim end
                 end, obj)
 
@@ -16646,8 +16647,8 @@ function EterniumUI:CreateWindow(options)
                 panel.BorderSizePixel = 0
                 panel.ClipsDescendants = true
                 panel.Parent = row
-                EterniumUI_RegTrans(panel)
-                EterniumUI_Paint(function() panel.BackgroundColor3 = EterniumUI_Theme.Background end, obj)
+                EterniumUI._Internal.EterniumUI_RegTrans(panel)
+                EterniumUI._Internal.EterniumUI_Paint(function() panel.BackgroundColor3 = EterniumUI_Theme.Background end, obj)
 
                 local canvasBg = Instance.new("Frame")
                 canvasBg.Position = UDim2.fromOffset(12, 12)
@@ -16655,9 +16656,9 @@ function EterniumUI:CreateWindow(options)
                 canvasBg.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
                 canvasBg.BorderSizePixel = 0
                 canvasBg.Parent = panel
-                EterniumUI_AddRadius(canvasBg, 6)
-                EterniumUI_AddStroke(canvasBg, EterniumUI_Theme.Border, 1)
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_AddRadius(canvasBg, 6)
+                EterniumUI._Internal.EterniumUI_AddStroke(canvasBg, EterniumUI_Theme.Border, 1)
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     canvasBg.BackgroundColor3 = Color3.fromHSV(h, 1, 1)
                 end, obj)
 
@@ -16666,7 +16667,7 @@ function EterniumUI:CreateWindow(options)
                 whiteGrad.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
                 whiteGrad.BorderSizePixel = 0
                 whiteGrad.Parent = canvasBg
-                EterniumUI_AddRadius(whiteGrad, 6)
+                EterniumUI._Internal.EterniumUI_AddRadius(whiteGrad, 6)
                 local wg = Instance.new("UIGradient")
                 wg.Color = ColorSequence.new(Color3.new(1, 1, 1))
                 wg.Transparency = NumberSequence.new({
@@ -16680,7 +16681,7 @@ function EterniumUI:CreateWindow(options)
                 blackGrad.BackgroundColor3 = Color3.new(0, 0, 0)
                 blackGrad.BorderSizePixel = 0
                 blackGrad.Parent = canvasBg
-                EterniumUI_AddRadius(blackGrad, 6)
+                EterniumUI._Internal.EterniumUI_AddRadius(blackGrad, 6)
                 local bg2 = Instance.new("UIGradient")
                 bg2.Rotation = 90
                 bg2.Color = ColorSequence.new(Color3.new(0, 0, 0))
@@ -16698,8 +16699,8 @@ function EterniumUI:CreateWindow(options)
                 svCursor.BorderSizePixel = 0
                 svCursor.ZIndex = 5
                 svCursor.Parent = canvasBg
-                EterniumUI_AddRadius(svCursor, 6)
-                EterniumUI_AddStroke(svCursor, Color3.new(0, 0, 0), 2)
+                EterniumUI._Internal.EterniumUI_AddRadius(svCursor, 6)
+                EterniumUI._Internal.EterniumUI_AddStroke(svCursor, Color3.new(0, 0, 0), 2)
 
                 local hueBar = Instance.new("Frame")
                 hueBar.Position = UDim2.new(1, -40, 0, 12)
@@ -16707,8 +16708,8 @@ function EterniumUI:CreateWindow(options)
                 hueBar.BackgroundColor3 = Color3.new(1, 1, 1)
                 hueBar.BorderSizePixel = 0
                 hueBar.Parent = panel
-                EterniumUI_AddRadius(hueBar, 6)
-                EterniumUI_AddStroke(hueBar, EterniumUI_Theme.Border, 1)
+                EterniumUI._Internal.EterniumUI_AddRadius(hueBar, 6)
+                EterniumUI._Internal.EterniumUI_AddStroke(hueBar, EterniumUI_Theme.Border, 1)
 
                 local hueGrad = Instance.new("UIGradient")
                 hueGrad.Rotation = 90
@@ -16731,8 +16732,8 @@ function EterniumUI:CreateWindow(options)
                 hueCursor.BorderSizePixel = 0
                 hueCursor.ZIndex = 5
                 hueCursor.Parent = hueBar
-                EterniumUI_AddRadius(hueCursor, 2)
-                EterniumUI_AddStroke(hueCursor, Color3.new(0, 0, 0), 2)
+                EterniumUI._Internal.EterniumUI_AddRadius(hueCursor, 2)
+                EterniumUI._Internal.EterniumUI_AddStroke(hueCursor, Color3.new(0, 0, 0), 2)
 
                 local bottomRow = Instance.new("Frame")
                 bottomRow.Position = UDim2.fromOffset(12, 144)
@@ -16745,8 +16746,8 @@ function EterniumUI:CreateWindow(options)
                 preview.BackgroundColor3 = def
                 preview.BorderSizePixel = 0
                 preview.Parent = bottomRow
-                EterniumUI_AddRadius(preview, 6)
-                EterniumUI_AddStroke(preview, EterniumUI_Theme.Border, 1)
+                EterniumUI._Internal.EterniumUI_AddRadius(preview, 6)
+                EterniumUI._Internal.EterniumUI_AddStroke(preview, EterniumUI_Theme.Border, 1)
 
                 local hexBox = Instance.new("TextBox")
                 hexBox.Position = UDim2.fromOffset(36, 0)
@@ -16763,9 +16764,9 @@ function EterniumUI:CreateWindow(options)
                 hexBox.TextXAlignment = Enum.TextXAlignment.Center
                 hexBox.ClearTextOnFocus = false
                 hexBox.Parent = bottomRow
-                EterniumUI_AddRadius(hexBox, 6)
-                EterniumUI_AddStroke(hexBox, EterniumUI_Theme.Border, 1)
-                EterniumUI_Paint(function()
+                EterniumUI._Internal.EterniumUI_AddRadius(hexBox, 6)
+                EterniumUI._Internal.EterniumUI_AddStroke(hexBox, EterniumUI_Theme.Border, 1)
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     hexBox.BackgroundColor3 = EterniumUI_Theme.Card
                     hexBox.TextColor3 = EterniumUI_Theme.Text
                 end, obj)
@@ -16814,7 +16815,7 @@ function EterniumUI:CreateWindow(options)
                         local originalName = EterniumUI_Window.CurrentConfig
                         if scheduleColorSave() then saveName = originalName end
                         local function notifyColor()
-                            EterniumUI_SafeUserCall(cb, col)
+                            EterniumUI._Internal.EterniumUI_SafeUserCall(cb, col)
 
                             if saveName and not EterniumUI_Destroyed and row.Parent and EterniumUI_Window.CurrentConfig == saveName and EterniumUI_Window._configRevision == revision then
                                 scheduleColorSave()
@@ -16855,7 +16856,7 @@ function EterniumUI:CreateWindow(options)
                 svCap.InputBegan:Connect(function(i)
                     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
                         svFromPtr(i.Position.X, i.Position.Y)
-                        EterniumUI_StartPointer(i, function(event) svFromPtr(event.Position.X, event.Position.Y) end)
+                        EterniumUI._Internal.EterniumUI_StartPointer(i, function(event) svFromPtr(event.Position.X, event.Position.Y) end)
                     end
                 end)
 
@@ -16870,7 +16871,7 @@ function EterniumUI:CreateWindow(options)
                 hueCap.InputBegan:Connect(function(i)
                     if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
                         hueFromPtr(i.Position.Y)
-                        EterniumUI_StartPointer(i, function(event) hueFromPtr(event.Position.Y) end)
+                        EterniumUI._Internal.EterniumUI_StartPointer(i, function(event) hueFromPtr(event.Position.Y) end)
                     end
                 end)
 
@@ -16892,24 +16893,24 @@ function EterniumUI:CreateWindow(options)
 
                 local function setOpen(state)
                     if state then
-                        EterniumUI_Animate(row, EterniumUI_Ease.Med, {
+                        EterniumUI._Internal.EterniumUI_Animate(row, EterniumUI_Ease.Med, {
                             Size = UDim2.new(1, 0, 0, ROW_H + BODY_H)
                         }):Play()
-                        EterniumUI_Animate(panel, EterniumUI_Ease.Med, {
+                        EterniumUI._Internal.EterniumUI_Animate(panel, EterniumUI_Ease.Med, {
                             Size = UDim2.new(1, -2, 0, BODY_H)
                         }):Play()
                         if chev then
-                            EterniumUI_Animate(chev, EterniumUI_Ease.Med, { Rotation = 180 }):Play()
+                            EterniumUI._Internal.EterniumUI_Animate(chev, EterniumUI_Ease.Med, { Rotation = 180 }):Play()
                         end
                     else
-                        EterniumUI_Animate(row, EterniumUI_Ease.Med, {
+                        EterniumUI._Internal.EterniumUI_Animate(row, EterniumUI_Ease.Med, {
                             Size = UDim2.new(1, 0, 0, ROW_H)
                         }):Play()
-                        EterniumUI_Animate(panel, EterniumUI_Ease.Med, {
+                        EterniumUI._Internal.EterniumUI_Animate(panel, EterniumUI_Ease.Med, {
                             Size = UDim2.new(1, -2, 0, 0)
                         }):Play()
                         if chev then
-                            EterniumUI_Animate(chev, EterniumUI_Ease.Med, { Rotation = 0 }):Play()
+                            EterniumUI._Internal.EterniumUI_Animate(chev, EterniumUI_Ease.Med, { Rotation = 0 }):Play()
                         end
                     end
                 end
@@ -16928,7 +16929,7 @@ function EterniumUI:CreateWindow(options)
                     h, s, v = color:ToHSV()
                     refreshUI()
                     if not silent then
-                        if EterniumUI_Window._applying then EterniumUI_SafeUserCall(cb, obj.Value) else fire() end
+                        if EterniumUI_Window._applying then EterniumUI._Internal.EterniumUI_SafeUserCall(cb, obj.Value) else fire() end
                     end
                 end
                 function obj:Get()
@@ -16942,7 +16943,7 @@ function EterniumUI:CreateWindow(options)
 
             function tab:AddKeybind(a, b)
                 local page = elementParent
-                local o = EterniumUI_Normalize(a, b)
+                local o = EterniumUI._Internal.EterniumUI_Normalize(a, b)
                 EterniumUI_ValidateFlag(o.Flag)
                 local onTriggered = o.OnTriggered or o.Callback or function() end
                 local onChanged = o.OnChanged or function() end
@@ -16952,8 +16953,8 @@ function EterniumUI:CreateWindow(options)
                 local obj = { Value = defaultKey, Id = id, Flag = o.Flag, Type = "keybind", Default = defaultKey, DefaultMods = defaultMods, Mods = defaultMods }
                 local listening = false
                 local pendingKey, pendingMods = nil, nil
-                local row = EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj)
-                local titleLabel, descriptionLabel = EterniumUI_RowTitle(row, o.Title or "Keybind", o.Description, 130, obj)
+                local row = EterniumUI._Internal.EterniumUI_NewRow(page, EterniumUI_Visual.RowHeight, obj)
+                local titleLabel, descriptionLabel = EterniumUI._Internal.EterniumUI_RowTitle(row, o.Title or "Keybind", o.Description, 130, obj)
                 local kl = Instance.new("TextButton")
                 kl.Position = UDim2.new(1, -110, 0.5, -13)
                 kl.Size = UDim2.fromOffset(96, 26)
@@ -16967,10 +16968,10 @@ function EterniumUI:CreateWindow(options)
                 kl.TextTruncate = Enum.TextTruncate.AtEnd
                 kl.AutoButtonColor = false
                 kl.Parent = row
-                local klst = EterniumUI_AddStroke(kl, EterniumUI_Theme.Border)
-                EterniumUI_AddRadius(kl, "Theme")
-                EterniumUI_RegTrans(kl)
-                EterniumUI_Paint(function()
+                local klst = EterniumUI._Internal.EterniumUI_AddStroke(kl, EterniumUI_Theme.Border)
+                EterniumUI._Internal.EterniumUI_AddRadius(kl, "Theme")
+                EterniumUI._Internal.EterniumUI_RegTrans(kl)
+                EterniumUI._Internal.EterniumUI_Paint(function()
                     kl.BackgroundColor3 = EterniumUI_Theme.Background
                     kl.TextColor3 = EterniumUI_Theme.Text
                     if not listening then
@@ -16992,7 +16993,7 @@ function EterniumUI:CreateWindow(options)
                     obj.Value = key
                     kl.Text = key and (obj.Mods .. key.Name) or EterniumUI_Locale.None
                     if not silent then
-                        EterniumUI_SafeUserCall(onChanged, key, obj.Mods)
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(onChanged, key, obj.Mods)
                         if obj.Flag and EterniumUI_Window.AutoSave then
                             EterniumUI_Window.ConfigData[id] = { type = "keybind", value = key and key.Name or nil, mods = obj.Mods }
                             EterniumUI_Window:_ScheduleSave(EterniumUI_Window.CurrentConfig)
@@ -17005,7 +17006,7 @@ function EterniumUI:CreateWindow(options)
                     cancelCapture()
                     obj:Set(key, false, mods)
                 end
-                EterniumUI_RegisterKeybind(function(input, processed)
+                EterniumUI._Internal.EterniumUI_RegisterKeybind(function(input, processed)
                     if EterniumUI_LastCaptureInput == input then return end
                     if listening then
                         if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
@@ -17013,20 +17014,20 @@ function EterniumUI:CreateWindow(options)
                             EterniumUI_LastCaptureInput = input
                             task.defer(function() if EterniumUI_LastCaptureInput == input then EterniumUI_LastCaptureInput = nil end end)
                             cancelCapture()
-                        elseif EterniumUI_ModifierToken(input.KeyCode) then
-                            pendingKey, pendingMods = input.KeyCode, EterniumUI_CurrentModifiers(input.KeyCode)
+                        elseif EterniumUI._Internal.EterniumUI_ModifierToken(input.KeyCode) then
+                            pendingKey, pendingMods = input.KeyCode, EterniumUI._Internal.EterniumUI_CurrentModifiers(input.KeyCode)
                         elseif input.KeyCode ~= Enum.KeyCode.Unknown then
                             EterniumUI_LastCaptureInput = input
                             task.defer(function() if EterniumUI_LastCaptureInput == input then EterniumUI_LastCaptureInput = nil end end)
-                            local mods = EterniumUI_CurrentModifiers(input.KeyCode)
+                            local mods = EterniumUI._Internal.EterniumUI_CurrentModifiers(input.KeyCode)
                             cancelCapture()
                             obj:Set(input.KeyCode, false, mods)
                         end
                         return
                     end
                     if EterniumUI_CapturingKeybind or processed then return end
-                    if obj.Value and input.KeyCode == obj.Value and not UserInputService:GetFocusedTextBox() and EterniumUI_CurrentModifiers(input.KeyCode) == obj.Mods then
-                        EterniumUI_SafeUserCall(onTriggered, obj.Value, obj.Mods)
+                    if obj.Value and input.KeyCode == obj.Value and not UserInputService:GetFocusedTextBox() and EterniumUI._Internal.EterniumUI_CurrentModifiers(input.KeyCode) == obj.Mods then
+                        EterniumUI._Internal.EterniumUI_SafeUserCall(onTriggered, obj.Value, obj.Mods)
                     end
                 end)
                 kl.MouseEnter:Connect(function() if not listening then klst.Color = EterniumUI_Theme.BorderHover end end)
@@ -17065,7 +17066,7 @@ function EterniumUI:CreateWindow(options)
         EterniumUI_Window.CreateTab = EterniumUI_Window.AddTab
 
         function EterniumUI_Window:SetTransparency(t)
-            EterniumUI_ApplyTransparency(t)
+            EterniumUI._Internal.EterniumUI_ApplyTransparency(t)
             if self._transparencySlider then self._transparencySlider:Set(EterniumUI_GlobalTransparency * 100, true) end
         end
 
@@ -17076,7 +17077,7 @@ function EterniumUI:CreateWindow(options)
         end
 
         function EterniumUI_Window:_BuildConfigData()
-            local data = EterniumUI_Copy(self.ConfigData or {})
+            local data = EterniumUI._Internal.EterniumUI_Copy(self.ConfigData or {})
             data._meta = type(data._meta) == "table" and data._meta or {}
             local previousSize = data._meta.windowSize
             local previousSizeVersion = data._meta.windowSizeVersion
@@ -17110,7 +17111,7 @@ function EterniumUI:CreateWindow(options)
                     width = tonumber(self.Frame:GetAttribute("EterniumUI_DesiredWidth")) or size.X.Offset
                     height = tonumber(self.Frame:GetAttribute("EterniumUI_DesiredHeight")) or size.Y.Offset
                 else
-                    local base = EterniumUI_BaseLogicalSize(EterniumUI_BaseSize, autoScale)
+                    local base = EterniumUI._Internal.EterniumUI_BaseLogicalSize(EterniumUI_BaseSize, autoScale)
                     width, height = base.X, base.Y
                 end
                 return math.floor(width * autoScale + 0.5), math.floor(height * autoScale + 0.5)
@@ -17124,7 +17125,7 @@ function EterniumUI:CreateWindow(options)
             else
                 local last = self._lastConfigWindowSize or previousSize
                 if type(last) == "table" then
-                    data._meta.windowSize = EterniumUI_Copy(last)
+                    data._meta.windowSize = EterniumUI._Internal.EterniumUI_Copy(last)
                     data._meta.windowSizeVersion = self._lastConfigWindowSize and self._lastConfigWindowSizeVersion or previousSizeVersion
                 end
                 if not ok and not self._warnedWindowSize then
@@ -17138,7 +17139,7 @@ function EterniumUI:CreateWindow(options)
                 elseif el.Type == "keybind" then
                     data[el.Id] = { type = "keybind", value = el.Value and el.Value.Name or nil, mods = el.Mods }
                 elseif el.Type == "multi" then
-                    data[el.Id] = { type = "multi", value = EterniumUI_Copy(el.Value) }
+                    data[el.Id] = { type = "multi", value = EterniumUI._Internal.EterniumUI_Copy(el.Value) }
                 elseif el.Type == "range" then
                     data[el.Id] = { type = "range", value = { el.MinValue, el.MaxValue } }
                 else
@@ -17165,7 +17166,7 @@ function EterniumUI:CreateWindow(options)
                 if not selected then break end
                 counts[selected] = (counts[selected] or 0) + 1
                 flushed = flushed + 1
-                EterniumUI_SafeCall(flush, true)
+                EterniumUI._Internal.EterniumUI_SafeCall(flush, true)
             end
             if flushed > 0 and next(self._pendingColorUpdates) and not EterniumUI_Destroyed then
 
@@ -17189,7 +17190,7 @@ function EterniumUI:CreateWindow(options)
         function EterniumUI_Window:_ScheduleSave(configName)
             if self._applying or EterniumUI_Destroyed then return false end
             configName = configName or self.CurrentConfig
-            if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
+            if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
 
             local built, data = pcall(self._BuildConfigData, self)
             if not built then
@@ -17199,7 +17200,7 @@ function EterniumUI:CreateWindow(options)
             local pending = { data = data }
             local scheduled, timer = pcall(task.delay, 0.35, function()
                 if EterniumUI_Destroyed or self._pendingSaves[configName] ~= pending then return end
-                local ok, err = EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, pending.data)
+                local ok, err = EterniumUI._Internal.EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, pending.data)
                 pending.timer = nil
                 if ok and self._pendingSaves[configName] == pending then
                     self._pendingSaves[configName] = nil
@@ -17235,7 +17236,7 @@ function EterniumUI:CreateWindow(options)
             for _, name in ipairs(names) do
                 local pending = self._pendingSaves[name]
                 if pending then
-                    local ok, err = EterniumUI_SaveConfig(EterniumUI_ConfigId, name, pending.data)
+                    local ok, err = EterniumUI._Internal.EterniumUI_SaveConfig(EterniumUI_ConfigId, name, pending.data)
                     if not ok then return false, err end
                     if self._pendingSaves[name] == pending then self:_CancelPendingSave(name) end
                 end
@@ -17254,19 +17255,19 @@ function EterniumUI:CreateWindow(options)
         function EterniumUI_Window:SaveConfig(configName)
             if self._applying or EterniumUI_Destroyed then return false, "Window is applying a config or destroyed" end
             configName = configName or self.CurrentConfig
-            if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
+            if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
             self:_FlushPendingColorUpdates()
             if self._applying or EterniumUI_Destroyed then return false, "Window is applying a config or destroyed" end
             local built, data = pcall(self._BuildConfigData, self)
             if not built then return false, tostring(data) end
             local previousPending = self._pendingSaves[configName]
-            local ok, err = EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, data)
+            local ok, err = EterniumUI._Internal.EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, data)
             if not ok then return false, err end
             if self._pendingSaves[configName] == previousPending then self:_CancelPendingSave(configName) end
             self._configRevision = self._configRevision + 1
             self.ConfigData = data
             self.CurrentConfig = configName
-            if self._configDropdown then self._configDropdown:SetValues(EterniumUI_ListConfigs(EterniumUI_ConfigId)) end
+            if self._configDropdown then self._configDropdown:SetValues(EterniumUI._Internal.EterniumUI_ListConfigs(EterniumUI_ConfigId)) end
             EterniumUI_SyncConfigDropdown(configName)
             return true
         end
@@ -17276,11 +17277,11 @@ function EterniumUI:CreateWindow(options)
             configName = configName or self.CurrentConfig
             local flushed, flushErr = self:FlushSaves()
             if not flushed then return false, flushErr end
-            local data, err = EterniumUI_LoadConfig(EterniumUI_ConfigId, configName)
+            local data, err = EterniumUI._Internal.EterniumUI_LoadConfig(EterniumUI_ConfigId, configName)
             if not data then return false, err end
             self._configRevision = self._configRevision + 1
             self.CurrentConfig = configName
-            self.ConfigData = EterniumUI_Copy(data)
+            self.ConfigData = EterniumUI._Internal.EterniumUI_Copy(data)
             self._lastConfigWindowSize = nil
             self._hasLoadedConfig = true
             self._applying = true
@@ -17294,7 +17295,7 @@ function EterniumUI:CreateWindow(options)
         function EterniumUI_Window:ResetConfig(configName)
             if EterniumUI_Destroyed then return false, "Window was destroyed" end
             configName = configName or self.CurrentConfig
-            if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
+            if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
             self._configRevision = self._configRevision + 1
             self:_CancelPendingSave(configName)
             self.ConfigData = {}
@@ -17303,7 +17304,7 @@ function EterniumUI:CreateWindow(options)
             for _, el in ipairs(self.Elements) do
                 if el.Default ~= nil or el.Type == "dropdown" then
                     if el.Type == "keybind" then el.Mods = el.DefaultMods or "" end
-                    local default = (el.Type == "multi" or el.Type == "range") and EterniumUI_Copy(el.Default) or el.Default
+                    local default = (el.Type == "multi" or el.Type == "range") and EterniumUI._Internal.EterniumUI_Copy(el.Default) or el.Default
                     local ok, err = pcall(el.Set, el, default, false, el.Type == "slider" and true or nil)
 
                 end
@@ -17315,18 +17316,18 @@ function EterniumUI:CreateWindow(options)
         function EterniumUI_Window:DeleteConfig(configName)
             if EterniumUI_Destroyed then return false, "Window was destroyed" end
             configName = configName or self.CurrentConfig
-            if not EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
+            if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then return false, "Invalid config name" end
             self:_FlushPendingColorUpdates()
             if EterniumUI_Destroyed then return false, "Window was destroyed" end
-            local ok, err = EterniumUI_DeleteConfig(EterniumUI_ConfigId, configName)
+            local ok, err = EterniumUI._Internal.EterniumUI_DeleteConfig(EterniumUI_ConfigId, configName)
             if not ok then return false, err end
             self._configRevision = self._configRevision + 1
             self:_CancelPendingSave(configName)
             if self.CurrentConfig == configName then self.CurrentConfig = "default"; self.ConfigData = {} end
             if self._selectedConfig == configName then self._selectedConfig = nil end
-            if self._configDropdown then self._configDropdown:SetValues(EterniumUI_ListConfigs(EterniumUI_ConfigId)); self._configDropdown:Set(nil, true) end
-            if EterniumUI_GetAutoloadName(EterniumUI_ConfigId) == configName then
-                local cleared, clearErr = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, "default")
+            if self._configDropdown then self._configDropdown:SetValues(EterniumUI._Internal.EterniumUI_ListConfigs(EterniumUI_ConfigId)); self._configDropdown:Set(nil, true) end
+            if EterniumUI._Internal.EterniumUI_GetAutoloadName(EterniumUI_ConfigId) == configName then
+                local cleared, clearErr = EterniumUI._Internal.EterniumUI_SetAutoloadName(EterniumUI_ConfigId, "default")
                 if not cleared then return true, "Config deleted, but autoload could not be reset: " .. tostring(clearErr) end
             end
             return true
@@ -17334,7 +17335,7 @@ function EterniumUI:CreateWindow(options)
 
         function EterniumUI_Window:ListConfigs()
             if EterniumUI_Destroyed then return {} end
-            return EterniumUI_ListConfigs(EterniumUI_ConfigId)
+            return EterniumUI._Internal.EterniumUI_ListConfigs(EterniumUI_ConfigId)
         end
 
         function EterniumUI_Window:BuildAppearanceSection(tab)
@@ -17349,15 +17350,15 @@ function EterniumUI:CreateWindow(options)
                     if not control or not control._row or not control._row.Parent then return end
                     if control._isSection then
                         control:Set(EterniumUI_Locale[titleKey])
-                        EterniumUI_SetSearchText(control._row, control._titleLabel.Text, "", EterniumUI_DefaultLocale[titleKey], "")
+                        EterniumUI._Internal.EterniumUI_SetSearchText(control._row, control._titleLabel.Text, "", EterniumUI_DefaultLocale[titleKey], "")
                     else
                         if control._titleLabel then control._titleLabel.Text = EterniumUI_Locale[titleKey] end
                         if control._descriptionLabel and descriptionKey then control._descriptionLabel.Text = EterniumUI_Locale[descriptionKey] end
                         if control._buttonLabel and buttonKey then control._buttonLabel.Text = EterniumUI_Locale[buttonKey] end
-                        EterniumUI_SetSearchText(control._row, EterniumUI_Locale[titleKey], descriptionKey and EterniumUI_Locale[descriptionKey] or "", EterniumUI_DefaultLocale[titleKey], descriptionKey and EterniumUI_DefaultLocale[descriptionKey] or "")
+                        EterniumUI._Internal.EterniumUI_SetSearchText(control._row, EterniumUI_Locale[titleKey], descriptionKey and EterniumUI_Locale[descriptionKey] or "", EterniumUI_DefaultLocale[titleKey], descriptionKey and EterniumUI_DefaultLocale[descriptionKey] or "")
                     end
                 end
-                EterniumUI_OnLocaleChange(update)
+                EterniumUI._Internal.EterniumUI_OnLocaleChange(update)
                 update()
                 return control
             end
@@ -17402,7 +17403,7 @@ function EterniumUI:CreateWindow(options)
                     EterniumUI:Notify({ _TitleKey = "Theme", _ContentKey = "ThemeChanged", _ContentArgs = { theme }, Style = "Success", Duration = 2 })
                 end,
             }), "Theme", "ThemeDesc")
-            EterniumUI_OnThemeChange(function(name)
+            EterniumUI._Internal.EterniumUI_OnThemeChange(function(name)
                 if themeDropdown and themeDropdown.Value ~= name then themeDropdown:Set(name, true) end
             end)
             table.insert(EterniumUI_ThemeListListeners, function(names)
@@ -17417,7 +17418,7 @@ function EterniumUI:CreateWindow(options)
                 Title = EterniumUI_Locale.ResetAccent, Description = EterniumUI_Locale.ResetAccentDesc, ButtonText = EterniumUI_Locale.Reset,
                 Callback = function()
                     local theme = EterniumUI_Themes[EterniumUI_CurrentThemeName] or EterniumUI_Themes.Default
-                    if not EterniumUI_Destroyed then EterniumUI_SetAccentColor(theme.Accent, true) end
+                    if not EterniumUI_Destroyed then EterniumUI._Internal.EterniumUI_SetAccentColor(theme.Accent, true) end
                     persistAppearance()
                 end,
             }), "ResetAccent", "ResetAccentDesc", "Reset")
@@ -17432,7 +17433,7 @@ function EterniumUI:CreateWindow(options)
                 end,
             }), "Language", "LanguageDesc")
             local languageCoverage = tab:AddLabel(EterniumUI_Locale.LanguageCoverage)
-            EterniumUI_OnLocaleChange(function()
+            EterniumUI._Internal.EterniumUI_OnLocaleChange(function()
                 if languageDropdown and languageDropdown.Value ~= EterniumUI_LanguageNames[EterniumUI_CurrentLanguage] then
                     languageDropdown:Set(EterniumUI_LanguageNames[EterniumUI_CurrentLanguage], true)
                 end
@@ -17502,7 +17503,7 @@ function EterniumUI:CreateWindow(options)
                 if ok then
                     message = successKey and string.format(EterniumUI_Locale[successKey], name or "") or tostring(err or "Done")
                 else
-                    message = string.format(EterniumUI_Locale.ConfigFailed, EterniumUI_TranslateError(err))
+                    message = string.format(EterniumUI_Locale.ConfigFailed, EterniumUI._Internal.EterniumUI_TranslateError(err))
                 end
                 EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = message, Style = ok and "Success" or "Error", Duration = 3 })
             end
@@ -17529,7 +17530,7 @@ function EterniumUI:CreateWindow(options)
                 Title = EterniumUI_Locale.SetAutoload, Description = EterniumUI_Locale.SetAutoloadDesc, ButtonText = EterniumUI_Locale.Set,
                 Callback = function()
                     local name = selectedConfig or EterniumUI_Window.CurrentConfig or "default"
-                    local ok, err = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, name)
+                    local ok, err = EterniumUI._Internal.EterniumUI_SetAutoloadName(EterniumUI_ConfigId, name)
                     if ok then EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = string.format(EterniumUI_Locale.AutoloadSet, name), Style = "Success", Duration = 3 })
                     else configResult(false, err) end
                 end,
@@ -17537,7 +17538,7 @@ function EterniumUI:CreateWindow(options)
             localized(tab:AddButton({
                 Title = EterniumUI_Locale.ClearAutoload, Description = EterniumUI_Locale.ClearAutoloadDesc, ButtonText = EterniumUI_Locale.Clear,
                 Callback = function()
-                    local ok, err = EterniumUI_SetAutoloadName(EterniumUI_ConfigId, "default")
+                    local ok, err = EterniumUI._Internal.EterniumUI_SetAutoloadName(EterniumUI_ConfigId, "default")
                     if ok then EterniumUI:Notify({ Title = EterniumUI_Locale.Configuration, Content = EterniumUI_Locale.ClearAutoloadDesc, Style = "Success", Duration = 3 })
                     else configResult(false, err) end
                 end,
@@ -17590,10 +17591,10 @@ function EterniumUI:CreateWindow(options)
             if EterniumUI_Destroyed or self._applying or self._restoringWindowPosition then return false end
             local position = self:_GetWindowPositionSnapshot()
             if not position then return false end
-            local configName = EterniumUI_GetAutoloadName(EterniumUI_ConfigId) or self.CurrentConfig or "default"
-            if not EterniumUI_ValidConfigName(configName) then configName = "default" end
+            local configName = EterniumUI._Internal.EterniumUI_GetAutoloadName(EterniumUI_ConfigId) or self.CurrentConfig or "default"
+            if not EterniumUI._Internal.EterniumUI_ValidConfigName(configName) then configName = "default" end
 
-            local data = EterniumUI_LoadConfig(EterniumUI_ConfigId, configName)
+            local data = EterniumUI._Internal.EterniumUI_LoadConfig(EterniumUI_ConfigId, configName)
             if type(data) ~= "table" then
                 local built, result = pcall(self._BuildConfigData, self)
                 if not built then return false, tostring(result) end
@@ -17603,7 +17604,7 @@ function EterniumUI:CreateWindow(options)
             data._meta = type(data._meta) == "table" and data._meta or {}
             data._meta.windowPosition = position
             data._meta.windowPositionVersion = 1
-            local saved, err = EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, data)
+            local saved, err = EterniumUI._Internal.EterniumUI_SaveConfig(EterniumUI_ConfigId, configName, data)
             if not saved then return false, err end
 
             if self.CurrentConfig == configName then
@@ -17623,7 +17624,7 @@ function EterniumUI:CreateWindow(options)
         end
 
         local positionSaveGeneration = 0
-        EterniumUI_ConnectGlobal(frame:GetPropertyChangedSignal("Position"), function()
+        EterniumUI._Internal.EterniumUI_ConnectGlobal(frame:GetPropertyChangedSignal("Position"), function()
             if EterniumUI_Destroyed or EterniumUI_Window._applying
                 or EterniumUI_Window._restoringWindowPosition or EterniumUI_Window.Minimized
                 or frame:GetAttribute("EterniumUI_ShrinkBusy") then
@@ -17651,11 +17652,11 @@ function EterniumUI:CreateWindow(options)
             if not EterniumUI_AutoLoad then return false, "AutoLoad is disabled" end
             if self._autoLoaded then return false, "AutoLoad already attempted" end
             self._autoLoaded = true
-            local name = EterniumUI_GetAutoloadName(EterniumUI_ConfigId) or "default"
-            local saved, err = EterniumUI_LoadConfig(EterniumUI_ConfigId, name)
+            local name = EterniumUI._Internal.EterniumUI_GetAutoloadName(EterniumUI_ConfigId) or "default"
+            local saved, err = EterniumUI._Internal.EterniumUI_LoadConfig(EterniumUI_ConfigId, name)
             if not saved then return false, err end
             self._configRevision = self._configRevision + 1
-            self.ConfigData = EterniumUI_Copy(saved)
+            self.ConfigData = EterniumUI._Internal.EterniumUI_Copy(saved)
             self.CurrentConfig = name
             self._lastConfigWindowSize = nil
             self._hasLoadedConfig = true
@@ -17664,8 +17665,8 @@ function EterniumUI:CreateWindow(options)
             self._applying = false
             if not ok then return false, tostring(result) end
             EterniumUI_SyncConfigDropdown(name)
-            EterniumUI_Repaint()
-            EterniumUI_ApplyTransparency(EterniumUI_GlobalTransparency)
+            EterniumUI._Internal.EterniumUI_Repaint()
+            EterniumUI._Internal.EterniumUI_ApplyTransparency(EterniumUI_GlobalTransparency)
             return result
         end
 
@@ -17759,7 +17760,7 @@ function EterniumUI:Destroy()
 
                 for name in pairs(window._pendingSaves or {}) do window:_CancelPendingSave(name) end
             end
-            EterniumUI_CloseDropdown()
+            EterniumUI._Internal.EterniumUI_CloseDropdown()
             EterniumUI_Destroyed = true
         end
         EterniumUI_CapturingKeybind = nil
@@ -17769,7 +17770,7 @@ function EterniumUI:Destroy()
         table.clear(EterniumUI_KeybindHandlers)
         EterniumUI_LogoRequest = EterniumUI_LogoRequest + 1
         EterniumUI_LogoLoading = false
-        EterniumUI_CancelLogoTask()
+        EterniumUI._Internal.EterniumUI_CancelLogoTask()
         table.clear(EterniumUI_LogoWatchers)
         if EterniumUI_IconTask then pcall(function() task.cancel(EterniumUI_IconTask) end); EterniumUI_IconTask = nil end
         table.clear(EterniumUI_IconWatchers)
@@ -17791,7 +17792,7 @@ function EterniumUI:Destroy()
             for gui in pairs(EterniumUI_TransientGuis) do EterniumUI_DestroyState.transient[gui] = true end
         end
         for gui in pairs(EterniumUI_DestroyState.transient) do
-            EterniumUI_CloseTransientGui(gui)
+            EterniumUI._Internal.EterniumUI_CloseTransientGui(gui)
             EterniumUI_DestroyState.transient[gui] = nil
         end
         table.clear(EterniumUI_TransientGuis)
@@ -17853,7 +17854,7 @@ end
 function EterniumUI:Logout()
     if EterniumUI_CurrentWindow then
         local configId = EterniumUI_CurrentWindow.ConfigId or tostring(game.PlaceId)
-        EterniumUI_ClearKey(EterniumUI_KeyFilePath(configId))
+        EterniumUI._Internal.EterniumUI_ClearKey(EterniumUI._Internal.EterniumUI_KeyFilePath(configId))
     end
     EterniumUI:Notify({ Title = "Eternium UI", _ContentKey = "LogoutMessage", Style = "Info", Duration = 3 })
 end
