@@ -2,7 +2,7 @@ local EterniumUI = (function()
 
 local EterniumUI = {}
 EterniumUI._Internal = {}
-local EterniumVersion = "1.2.1"
+local EterniumVersion = "1.2.2"
 local EterniumEnvironment
 if type(getgenv) == "function" then
     local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)

@@ -1,3 +1,4 @@
+local ModuleVersion = "1.2.2"
 local ModuleBaseUrl = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/"
 local UIModulePath = "libraries/ui.lua"
 local ModulePaths = {
@@ -13,17 +14,42 @@ local ModulePaths = {
     "games/mm2/controls.lua",
 }
 
+local function IsNotFoundResponse(Source)
+    if type(Source) ~= "string" then
+        return false
+    end
+    local FirstLine = (Source:match("^[^\r\n]*") or Source):lower():gsub("^%s+", "")
+    return FirstLine:find("404: not found", 1, true) ~= nil
+        or FirstLine == "not found"
+        or FirstLine:match('^%{"message"%s*:%s*"not found"') ~= nil
+end
+
 local function DownloadSource(Path)
-    local FetchSuccess, Source = pcall(function()
-        return game:HttpGet(ModuleBaseUrl .. Path)
-    end)
-    if not FetchSuccess then
-        error("Eternium could not download " .. Path .. ": " .. tostring(Source), 0)
+    local Url = ModuleBaseUrl .. Path .. "?v=" .. ModuleVersion
+    local Errors = {}
+    for _, MethodName in ipairs({ "HttpGet", "HttpGetAsync" }) do
+        local Method
+        pcall(function()
+            Method = game[MethodName]
+        end)
+        if type(Method) == "function" then
+            local FetchSuccess, Source = pcall(function()
+                return Method(game, Url)
+            end)
+            if FetchSuccess and type(Source) == "string" and Source ~= "" then
+                if IsNotFoundResponse(Source) then
+                    error("GitHub returned 404 for " .. Path .. ". Confirm the exact lowercase path exists on the main branch.", 0)
+                end
+                return Source
+            end
+            Errors[#Errors + 1] = tostring(Source)
+        end
     end
-    if type(Source) ~= "string" or Source == "" then
-        error("Eternium received an empty module: " .. Path, 0)
-    end
-    return Source
+    error("Eternium could not download " .. Path .. ": " .. table.concat(Errors, " | "), 0)
+end
+
+if type(loadstring) ~= "function" then
+    error("Eternium requires an executor that supports loadstring.", 0)
 end
 
 local UISource = DownloadSource(UIModulePath)
@@ -35,17 +61,36 @@ if type(UIChunk) ~= "function" then
     error("Eternium could not compile its UI library: " .. tostring(UICompileError), 0)
 end
 
-local UIExecuteSuccess, EterniumUI = pcall(UIChunk)
+local function UIErrorHandler(Message)
+    if debug and type(debug.traceback) == "function" then
+        return debug.traceback(tostring(Message), 2)
+    end
+    return tostring(Message)
+end
+
+local UIExecuteSuccess, EterniumUI = xpcall(UIChunk, UIErrorHandler)
 if not UIExecuteSuccess then
     error("Eternium could not initialize its UI library: " .. tostring(EterniumUI), 0)
 end
 if type(EterniumUI) ~= "table" then
     error("Eternium's UI library did not return a table.", 0)
 end
+if type(EterniumUI.CreateWindow) ~= "function" or type(EterniumUI.ListThemes) ~= "function" then
+    error("Eternium's UI library is missing required public methods. Replace libraries/ui.lua on GitHub main.", 0)
+end
+local Internal = EterniumUI._Internal
+if type(Internal) ~= "table" then
+    error("Eternium's UI library is missing its internal helper table. Replace libraries/ui.lua on GitHub main.", 0)
+end
+for _, HelperName in ipairs({ "EterniumUI_Paint", "EterniumUI_AddStroke", "EterniumUI_AddRadius", "EterniumUI_RegTrans" }) do
+    if type(Internal[HelperName]) ~= "function" then
+        error("Eternium's UI library is missing internal helper " .. HelperName .. ". Replace libraries/ui.lua on GitHub main.", 0)
+    end
+end
 
 local ModuleSources = {}
 for _, ModulePath in ipairs(ModulePaths) do
-    ModuleSources[#ModuleSources + 1] = DownloadSource(ModulePath)
+    ModuleSources[#ModuleSources + 1] = "\n-- " .. ModulePath .. "\n" .. DownloadSource(ModulePath)
 end
 
 local CombinedSource = "local EterniumUI = ...\n" .. table.concat(ModuleSources, "\n")

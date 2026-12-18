@@ -9,7 +9,7 @@ local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local LocalPlayer = Players.LocalPlayer
 
-local ETERNIUM_VERSION = EterniumUI.Version or "1.2.1"
+local ETERNIUM_VERSION = EterniumUI.Version or "1.2.2"
 local eterniumClosing = false
 
 local EterniumAimSettings = { Bone = "Head", Trigger = false, TriggerRange = 300, AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoThrow = false }
@@ -130,7 +130,7 @@ local function flyMoveVector()
     end
     if mv.Magnitude <= 0.01 then
         if UserInputService:IsKeyDown(Enum.KeyCode.W) then mv = mv + cam.CFrame.LookVector end
-        if UserInputService:IsKeyDown(Enum.KeyCode.EterniumState) then mv = mv - cam.CFrame.LookVector end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then mv = mv - cam.CFrame.LookVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.A) then mv = mv - cam.CFrame.RightVector end
         if UserInputService:IsKeyDown(Enum.KeyCode.D) then mv = mv + cam.CFrame.RightVector end
     end
