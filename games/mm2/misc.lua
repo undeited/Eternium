@@ -125,49 +125,6 @@ MiscTab:AddButton({ Title = "Teleport to Sheriff", Description = "Teleport to th
     end
 end })
 
-MiscTab:AddButton({ Title = "Server Hop", Description = "Join a populated public server with open slots", ButtonText = "Hop", Callback = function()
-    task.spawn(function()
-        local placeId = game.PlaceId
-        local candidates = {}
-        local cursor = ""
-        for page = 1, 10 do
-            if hubClosing then return end
-            local url = string.format("https://games.roblox.com/v1/Games/%d/servers/Public?sortOrder=Desc&limit=100%s", placeId, cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or "")
-            local success, body = pcall(function() return game:HttpGet(url) end)
-            if not success then break end
-            local decoded, data = pcall(function() return HttpService:JSONDecode(body) end)
-            if not decoded or type(data) ~= "table" or type(data.data) ~= "table" then break end
-            for _, server in ipairs(data.data) do
-                local playing = tonumber(server.playing)
-                local maximum = tonumber(server.maxPlayers)
-                if server.id and server.id ~= game.JobId and playing and maximum and playing < maximum and playing >= 2 then
-                    table.insert(candidates, { id = server.id, playing = playing, free = maximum - playing })
-                end
-            end
-            cursor = data.nextPageCursor or ""
-            if cursor == "" then break end
-            task.wait(0.1)
-        end
-        if hubClosing then return end
-        table.sort(candidates, function(a, b)
-            if a.playing ~= b.playing then return a.playing > b.playing end
-            return a.free > b.free
-        end)
-        if #candidates == 0 then
-            EterniumUI:Notify({ Title = "Misc", Content = "No suitable non-full servers with at least 2 players were found.", Style = "Warning", Duration = 3 })
-            return
-        end
-        for _, candidate in ipairs(candidates) do
-            if hubClosing then return end
-            EterniumUI:Notify({ Title = "Misc", Content = "Trying an open server with " .. candidate.playing .. " players.", Style = "Info", Duration = 3 })
-            local success = pcall(function() TeleportService:TeleportToPlaceInstance(placeId, candidate.id, LocalPlayer) end)
-            if success then return end
-            task.wait(0.4)
-        end
-        EterniumUI:Notify({ Title = "Misc", Content = "Could not teleport to the available servers.", Style = "Error", Duration = 3 })
-    end)
-end })
-
 MiscTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server instance", ButtonText = "Rejoin", Callback = function()
     if not game.PlaceId or not game.JobId then return end
     pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)

@@ -1235,7 +1235,7 @@
             end,
         })
 
-        local v23 = v20:AddTab(nil, 91048141324648)
+        local v23 = v20:AddTab(nil, "image")
 
         tbl12.UpdateBlackHoleImage = function()
             local flag12 = tbl8.CustomBlackHole and tbl9.CustomBlackhole ~= nil

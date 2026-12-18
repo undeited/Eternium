@@ -258,42 +258,11 @@ VisualsTab:AddColorPicker({ Title = "China Hat Color", Description = "Color of t
 end })
 
 VisualsTab:AddSection({ Title = "Character Modifications" })
-VisualsTab:AddToggle({ Title = "Headless", Description = "Hide your head without removing accessories or character parts", Flag = "Headless", Default = false, Callback = function(v)
-    EterniumVisualSettings.Headless = v
-    if v then
-        stopAccessoryRemoval(true)
-    end
-    local applied = applyHeadless()
-    if not v and EterniumVisualSettings.RemoveAccessories then
-        startAccessoryRemoval(LocalPlayer.Character)
-    end
-    if v and not applied then
-        task.spawn(function()
-            local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-            local head = character:WaitForChild("Head", 8)
-            if EterniumVisualSettings.Headless and LocalPlayer.Character == character and head then
-                applyHeadless()
-                EterniumUI:Notify({ Title = "Headless", Content = "Headless applied.", Style = "Success", Duration = 3 })
-            elseif EterniumVisualSettings.Headless then
-                EterniumUI:Notify({ Title = "Headless", Content = "Could not find your character's head.", Style = "Error", Duration = 4 })
-            end
-        end)
-    elseif v then
-        EterniumUI:Notify({ Title = "Headless", Content = "Headless applied.", Style = "Success", Duration = 3 })
-    end
-end })
 VisualsTab:AddToggle({ Title = "Korblox", Description = "Apply the Korblox right leg on R6 and R15", Flag = "Korblox", Default = false, Callback = function(v)
     EterniumVisualSettings.Korblox = v
     applyKorblox()
 end })
-VisualsTab:AddToggle({ Title = "Remove Accessories", Description = "Remove your hats and accessories", Flag = "RemoveAccessories", Default = false, Callback = function(v)
-    EterniumVisualSettings.RemoveAccessories = v
-    if v then
-        startAccessoryRemoval(LocalPlayer.Character)
-    else
-        stopAccessoryRemoval(true)
-    end
-end })
+
 
 VisualsTab:AddSection({ Title = "Sky & Weather" })
 VisualsTab:AddToggle({ Title = "RTX Shaders", Description = "Bloom, sunset sky and full lighting override", Flag = "RTX", Default = false, Callback = function(v)
@@ -629,48 +598,221 @@ ServerTab:AddSection({ Title = "Server" })
 ServerTab:AddButton({ Title = "Rejoin Server", Description = "Reconnect to this server", ButtonText = "Rejoin", Callback = function()
     pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer) end)
 end })
+local serverHopSession = nil
+local serverHopFailureConnection = nil
+local serverHopToken = 0
+
+local function getServerHopRequestProviders()
+    local environment = _G
+    pcall(function()
+        if type(getgenv) == "function" then
+            local result = getgenv()
+            if type(result) == "table" then environment = result end
+        end
+    end)
+    local providers = {}
+    local seen = {}
+    local function addProvider(fn, name)
+        if type(fn) == "function" and not seen[fn] then
+            seen[fn] = true
+            providers[#providers + 1] = { call = fn, name = name }
+        end
+    end
+    addProvider(environment.request, "request")
+    addProvider(environment.http_request, "http_request")
+    local synEnvironment = type(environment.syn) == "table" and environment.syn or nil
+    local httpEnvironment = type(environment.http) == "table" and environment.http or nil
+    addProvider(synEnvironment and synEnvironment.request, "syn.request")
+    addProvider(httpEnvironment and httpEnvironment.request, "http.request")
+    return providers
+end
+
+local function getServerHopPage(url)
+    local errors = {}
+    for _, provider in ipairs(getServerHopRequestProviders()) do
+        local ok, response = pcall(provider.call, {
+            Url = url,
+            Method = "GET",
+            Headers = { ["Accept"] = "application/json", ["Cache-Control"] = "no-cache" },
+        })
+        if ok then
+            if type(response) == "string" and response ~= "" then
+                return response
+            end
+            if type(response) == "table" then
+                local status = tonumber(response.StatusCode or response.Status or response.status_code)
+                local body = response.Body or response.body
+                if type(body) == "string" and body ~= "" and (not status or (status >= 200 and status < 300)) then
+                    return body
+                end
+                errors[#errors + 1] = provider.name .. " returned HTTP " .. tostring(status or "unknown")
+            else
+                errors[#errors + 1] = provider.name .. " returned an empty response"
+            end
+        else
+            errors[#errors + 1] = provider.name .. ": " .. tostring(response)
+        end
+    end
+    local gameGetOk, gameBody = pcall(function()
+        return game:HttpGet(url)
+    end)
+    if gameGetOk and type(gameBody) == "string" and gameBody ~= "" then
+        return gameBody
+    end
+    errors[#errors + 1] = "game:HttpGet: " .. tostring(gameBody)
+    local serviceOk, serviceBody = pcall(function()
+        return HttpService:GetAsync(url)
+    end)
+    if serviceOk and type(serviceBody) == "string" and serviceBody ~= "" then
+        return serviceBody
+    end
+    errors[#errors + 1] = "HttpService:GetAsync: " .. tostring(serviceBody)
+    return nil, table.concat(errors, " | ")
+end
+
+local attemptNextServerHopCandidate
+
+local function ensureServerHopFailureListener()
+    if serverHopFailureConnection then return end
+    local signalOk, signal = pcall(function() return TeleportService.TeleportInitFailed end)
+    if not signalOk or not signal then return end
+    serverHopFailureConnection = signal:Connect(function(player, result, errorMessage, failedPlaceId, teleportOptions)
+        local session = serverHopSession
+        if player ~= LocalPlayer or not session or not session.Pending then return end
+        if failedPlaceId and failedPlaceId ~= session.PlaceId then return end
+        local failedServerId
+        pcall(function() failedServerId = teleportOptions and teleportOptions.ServerInstanceId end)
+        if failedServerId and failedServerId ~= "" and failedServerId ~= session.PendingId then return end
+        session.Pending = false
+        local reason = tostring(errorMessage or result or "Teleport initialization failed")
+        task.delay(0.35, function()
+            if serverHopSession == session then
+                attemptNextServerHopCandidate(session, reason)
+            end
+        end)
+    end)
+end
+
+attemptNextServerHopCandidate = function(session, previousError)
+    if serverHopSession ~= session or eterniumClosing then return end
+    session.Index = session.Index + 1
+    local candidate = session.Candidates[session.Index]
+    if not candidate then
+        serverHopSession = nil
+        EterniumUI:Notify({
+            Title = "Server Hop",
+            Content = "All available servers rejected the teleport. " .. tostring(previousError or "No further server candidates."),
+            Style = "Error",
+            Duration = 5,
+        })
+        return
+    end
+    session.Pending = true
+    session.PendingId = candidate.id
+    session.AttemptVersion = (session.AttemptVersion or 0) + 1
+    local attemptVersion = session.AttemptVersion
+    EterniumUI:Notify({
+        Title = "Server Hop",
+        Content = string.format("Joining a different server (%d/%d players)...", candidate.playing, candidate.maximum),
+        Style = "Info",
+        Duration = 3,
+    })
+    local ok, err = pcall(function()
+        TeleportService:TeleportToPlaceInstance(session.PlaceId, candidate.id, LocalPlayer)
+    end)
+    if not ok then
+        session.Pending = false
+        task.delay(0.35, function()
+            if serverHopSession == session then
+                attemptNextServerHopCandidate(session, tostring(err))
+            end
+        end)
+        return
+    end
+    task.delay(12, function()
+        if serverHopSession == session and session.Pending and session.AttemptVersion == attemptVersion then
+            session.Pending = false
+            attemptNextServerHopCandidate(session, "Teleport request timed out")
+        end
+    end)
+end
+
 local function hopToBestAvailableServer()
+    if serverHopSession then
+        EterniumUI:Notify({ Title = "Server Hop", Content = "A server-hop request is already running.", Style = "Warning", Duration = 3 })
+        return
+    end
+    local placeId = game.PlaceId
+    if type(placeId) ~= "number" or placeId <= 0 or not LocalPlayer then
+        EterniumUI:Notify({ Title = "Server Hop", Content = "Could not identify the current Roblox place or player.", Style = "Error", Duration = 4 })
+        return
+    end
+    serverHopToken = serverHopToken + 1
+    local session = { Token = serverHopToken, PlaceId = placeId, Candidates = {}, Index = 0, Pending = false, PendingId = nil }
+    serverHopSession = session
+    ensureServerHopFailureListener()
+    EterniumUI:Notify({ Title = "Server Hop", Content = "Searching public servers...", Style = "Info", Duration = 3 })
     task.spawn(function()
-        local placeId = game.PlaceId
         local candidates = {}
+        local seen = {}
         local cursor = ""
+        local pagesRead = 0
+        local lastFetchError = nil
         for page = 1, 10 do
-            local url = string.format("https://games.roblox.com/v1/Games/%d/servers/Public?sortOrder=Desc&limit=100%s", placeId, cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or "")
-            local ok, body = pcall(function() return game:HttpGet(url) end)
-            if not ok then break end
-            local decoded, data = pcall(function() return HttpService:JSONDecode(body) end)
-            if not decoded or type(data) ~= "table" or type(data.data) ~= "table" then break end
+            if serverHopSession ~= session or eterniumClosing then return end
+            local url = string.format(
+                "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Desc&limit=100%s",
+                placeId,
+                cursor ~= "" and "&cursor=" .. HttpService:UrlEncode(cursor) or ""
+            )
+            local body, fetchError = getServerHopPage(url)
+            if not body then
+                lastFetchError = fetchError
+                break
+            end
+            local decodeOk, data = pcall(function() return HttpService:JSONDecode(body) end)
+            if not decodeOk or type(data) ~= "table" or type(data.data) ~= "table" then
+                lastFetchError = decodeOk and "Roblox returned an unexpected server-list response." or tostring(data)
+                break
+            end
+            pagesRead = pagesRead + 1
             for _, server in ipairs(data.data) do
+                local serverId = type(server.id) == "string" and server.id or nil
                 local playing = tonumber(server.playing)
                 local maximum = tonumber(server.maxPlayers)
-                if server.id and server.id ~= game.JobId and playing and maximum and playing < maximum and playing >= 2 then
-                    table.insert(candidates, { id = server.id, playing = playing, free = maximum - playing, maximum = maximum })
+                if serverId and serverId ~= game.JobId and not seen[serverId]
+                    and playing and maximum and maximum > 0 and playing < maximum and playing >= 1 then
+                    seen[serverId] = true
+                    candidates[#candidates + 1] = {
+                        id = serverId,
+                        playing = playing,
+                        maximum = maximum,
+                        free = maximum - playing,
+                    }
                 end
             end
-            cursor = data.nextPageCursor or ""
+            cursor = type(data.nextPageCursor) == "string" and data.nextPageCursor or ""
             if cursor == "" then break end
-            task.wait(0.1)
+            task.wait(0.15)
         end
-        if eterniumClosing then return end
+        if serverHopSession ~= session or eterniumClosing then return end
         table.sort(candidates, function(a, b)
             if a.playing ~= b.playing then return a.playing > b.playing end
             return a.free > b.free
         end)
         if #candidates == 0 then
-            EterniumUI:Notify({ Title = "Server", Content = "No suitable non-full servers with at least 2 players were found.", Style = "Warning", Duration = 3 })
+            serverHopSession = nil
+            local message = "No other public server with an open slot was found after checking " .. tostring(pagesRead) .. " page(s)."
+            if lastFetchError then message = message .. " Request error: " .. tostring(lastFetchError) end
+            EterniumUI:Notify({ Title = "Server Hop", Content = message, Style = "Error", Duration = 6 })
             return
         end
-        for _, candidate in ipairs(candidates) do
-            if eterniumClosing then return end
-            EterniumUI:Notify({ Title = "Server", Content = "Trying an open server with " .. candidate.playing .. " players.", Style = "Info", Duration = 3 })
-            local ok = pcall(function() TeleportService:TeleportToPlaceInstance(placeId, candidate.id, LocalPlayer) end)
-            if ok then return end
-            task.wait(0.4)
-        end
-        EterniumUI:Notify({ Title = "Server", Content = "Could not teleport to the available servers.", Style = "Error", Duration = 3 })
+        session.Candidates = candidates
+        attemptNextServerHopCandidate(session)
     end)
 end
-ServerTab:AddButton({ Title = "Server Hop", Description = "Find a populated server with open slots", ButtonText = "Hop", Callback = hopToBestAvailableServer })
+
+ServerTab:AddButton({ Title = "Server Hop", Description = "Find and join another public server with an available slot", ButtonText = "Hop", Callback = hopToBestAvailableServer })
 
 EterniumWindow:BuildAppearanceSection(SettingsTab)
 
@@ -779,9 +921,7 @@ if LocalPlayer.Character then bindToolSpin(LocalPlayer.Character) end
 
 LocalPlayer.CharacterAppearanceLoaded:Connect(function(char)
     if eterniumClosing or char ~= LocalPlayer.Character then return end
-    if EterniumVisualSettings.Headless then applyHeadless() end
     if EterniumVisualSettings.Korblox then applyKorblox() end
-    if EterniumVisualSettings.RemoveAccessories then startAccessoryRemoval(char) end
 end)
 
 LocalPlayer.CharacterAdded:Connect(function(char)
@@ -808,7 +948,6 @@ LocalPlayer.CharacterAdded:Connect(function(char)
     restoreNormalGravity()
     char:WaitForChild("Humanoid")
     task.wait(0.5)
-    if EterniumVisualSettings.RemoveAccessories then startAccessoryRemoval(char) end
     bindToolSpin(char)
     if EterniumMovementSettings.Fly then startFly() end
     local h = getLocalHumanoid()
@@ -820,7 +959,6 @@ LocalPlayer.CharacterAdded:Connect(function(char)
     if EterniumVisualSettings.ForceField then applyForceField() end
     if EterniumVisualSettings.AuraOn then applyAuras() end
     if EterniumVisualSettings.ChinaHat then applyChinaHat() end
-    if EterniumVisualSettings.Headless then applyHeadless() end
     if EterniumVisualSettings.Korblox then applyKorblox() end
     if EterniumVisualSettings.ToolSpin then startToolSpin() end
     refreshESP()
@@ -838,12 +976,16 @@ EterniumUI._EterniumShutdown = function()
     if eterniumShutdownComplete then return end
     eterniumShutdownComplete = true
     eterniumClosing = true
+    serverHopSession = nil
+    if serverHopFailureConnection then
+        serverHopFailureConnection:Disconnect()
+        serverHopFailureConnection = nil
+    end
 
     if EterniumWindow._EterniumCleanup then
         pcall(EterniumWindow._EterniumCleanup)
     end
 
-    local restoreHeadTransparency = EterniumVisualSettings.Headless or next(EterniumState.headlessOriginals) ~= nil
     local restoreKorblox = EterniumVisualSettings.Korblox or EterniumState.korbloxState.character ~= nil
     local restoreRTX = EterniumVisualSettings.RTX or EterniumState.rtxOrig ~= nil
     local restoreSky = EterniumVisualSettings.SkyOn or EterniumState.skyOrig ~= nil or EterniumState.skyCreated ~= nil
@@ -871,10 +1013,7 @@ EterniumUI._EterniumShutdown = function()
     EterniumVisualSettings.AuraOn = false
     EterniumVisualSettings.KillEffect = false
     EterniumVisualSettings.ChinaHat = false
-    EterniumVisualSettings.Headless = false
     EterniumVisualSettings.Korblox = false
-    EterniumVisualSettings.RemoveAccessories = false
-    pcall(function() stopAccessoryRemoval(true) end)
     EterniumVisualSettings.RTX = false
     EterniumVisualSettings.SkyOn = false
     EterniumVisualSettings.WeatherOn = false
@@ -935,7 +1074,6 @@ EterniumUI._EterniumShutdown = function()
     pcall(clearAuras)
     pcall(setupKillEffect)
     pcall(applyChinaHat)
-    if restoreHeadTransparency then pcall(applyHeadless) end
     if restoreKorblox then pcall(applyKorblox) end
     pcall(stopLightLoop)
     if restoreRTX then pcall(applyRTX) end
