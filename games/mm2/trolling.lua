@@ -355,7 +355,6 @@ local selectedPlayerDropdown = TrollTab:AddDropdown({
     Values = getPlayerDropdownValues(),
     Default = nil,
     Searchable = true,
-    TranslateValues = false,
     OptionHeight = 46,
     OptionImageSize = 32,
     DisplayValue = getPlayerDropdownLabel,

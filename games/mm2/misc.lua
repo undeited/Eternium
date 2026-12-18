@@ -300,7 +300,6 @@ local miscFloatPart = nil
 local miscFloatConnection = nil
 local miscFloatInputConnections = {}
 local miscFloatGui = nil
-local miscFloatLocaleBindings = {}
 local miscFloatControls = { increase = false, decrease = false, isTyping = false }
 
 local function miscStopFloat()
@@ -313,8 +312,6 @@ local function miscStopFloat()
         pcall(function() connection:Disconnect() end)
     end
     table.clear(miscFloatInputConnections)
-    for _, unbind in ipairs(miscFloatLocaleBindings) do pcall(unbind) end
-    table.clear(miscFloatLocaleBindings)
     if miscFloatPart then
         pcall(function() miscFloatPart:Destroy() end)
         miscFloatPart = nil
@@ -343,14 +340,7 @@ local function miscCreateFloatGui()
         button.Position = UDim2.new(1, -24, y, 0)
         button.Size = UDim2.fromOffset(68, 44)
         button.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-        local function updateButtonText()
-            local ok, result = pcall(function() return EterniumUI:Translate(label) end)
-            button.Text = ok and result or label
-        end
-        updateButtonText()
-        if type(EterniumUI.OnLanguageChanged) == "function" then
-            table.insert(miscFloatLocaleBindings, EterniumUI:OnLanguageChanged(updateButtonText))
-        end
+        button.Text = label
         button.TextColor3 = Color3.new(1, 1, 1)
         button.TextScaled = true
         button.Font = Enum.Font.GothamBold
