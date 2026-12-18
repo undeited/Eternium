@@ -121,13 +121,45 @@ local function trollCleanupFling()
     if state.bodyVelocity then pcall(function() state.bodyVelocity:Destroy() end) end
     if state.weldedPart then pcall(function() state.weldedPart:Destroy() end) end
     if state.fpdh ~= nil then pcall(function() workspace.FallenPartsDestroyHeight = state.fpdh end) end
-    local humanoid = getLocalHumanoid()
-    if humanoid then
-        pcall(function() humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, true) end)
+
+    local character = state.character
+    local rootPart = state.rootPart
+    local humanoid = state.humanoid
+    local canRestore = character ~= nil
+        and LocalPlayer.Character == character
+        and character.Parent ~= nil
+        and rootPart ~= nil
+        and rootPart.Parent ~= nil
+        and humanoid ~= nil
+        and humanoid.Parent == character
+        and humanoid.Health > 0
+
+    if canRestore then
+        for _, part in ipairs(character:GetDescendants()) do
+            if part:IsA("BasePart") then trollClearVelocity(part) end
+        end
+        pcall(function() character:PivotTo(state.oldPivot) end)
+        pcall(function() rootPart.CFrame = state.oldCFrame end)
+        for _, part in ipairs(character:GetDescendants()) do
+            if part:IsA("BasePart") then trollClearVelocity(part) end
+        end
+        if state.platformStand ~= nil then pcall(function() humanoid.PlatformStand = state.platformStand end) end
+        if state.autoRotate ~= nil then pcall(function() humanoid.AutoRotate = state.autoRotate end) end
+        if state.seatedEnabled ~= nil then
+            pcall(function() humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, state.seatedEnabled) end)
+        end
         pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.GettingUp) end)
     end
+
     local camera = workspace.CurrentCamera
-    if camera and humanoid then pcall(function() camera.CameraSubject = humanoid end) end
+    if camera then
+        local subject = state.oldCameraSubject
+        if subject and subject.Parent then
+            pcall(function() camera.CameraSubject = subject end)
+        elseif humanoid and humanoid.Parent then
+            pcall(function() camera.CameraSubject = humanoid end)
+        end
+    end
 end
 
 local function trollFlingPlayer(target, shouldCancel)
@@ -150,7 +182,11 @@ local function trollFlingPlayer(target, shouldCancel)
     local camera = workspace.CurrentCamera
     local originalCameraSubject = camera and camera.CameraSubject
     local oldCFrame = rootPart.CFrame
+    local oldPivot = character:GetPivot()
     local originalFallenHeight = workspace.FallenPartsDestroyHeight
+    local originalPlatformStand = humanoid.PlatformStand
+    local originalAutoRotate = humanoid.AutoRotate
+    local originalSeatedEnabled = humanoid:GetStateEnabled(Enum.HumanoidStateType.Seated)
 
     local flingPart = Instance.new("Part")
     flingPart.Name = "EterniumTrollFlingPart"
@@ -170,7 +206,14 @@ local function trollFlingPlayer(target, shouldCancel)
         weldedPart = flingPart,
         bodyVelocity = nil,
         fpdh = originalFallenHeight,
+        character = character,
+        rootPart = rootPart,
+        humanoid = humanoid,
         oldCFrame = oldCFrame,
+        oldPivot = oldPivot,
+        platformStand = originalPlatformStand,
+        autoRotate = originalAutoRotate,
+        seatedEnabled = originalSeatedEnabled,
         oldCameraSubject = originalCameraSubject,
     }
     trollActiveFling = state
@@ -242,20 +285,6 @@ local function trollFlingPlayer(target, shouldCancel)
             end
         end
 
-        if not hubClosing and rootPart.Parent and character.Parent then
-            local restorePosition = oldCFrame * CFrame.new(0, 0.5, 0)
-            local restoreStart = tick()
-            repeat
-                if not rootPart.Parent or not character.Parent then break end
-                rootPart.CFrame = restorePosition
-                character:PivotTo(restorePosition)
-                humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
-                for _, part in ipairs(character:GetChildren()) do
-                    if part:IsA("BasePart") then trollClearVelocity(part) end
-                end
-                task.wait()
-            until (rootPart.Position - oldCFrame.Position).Magnitude < 25 or tick() - restoreStart > 1
-        end
     end)
 
     trollCleanupFling()

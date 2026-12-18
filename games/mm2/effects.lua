@@ -125,9 +125,7 @@ local function disconnectHeadlessTracking()
     for object, record in pairs(EterniumState.headlessOriginals) do
         if record.connections then
             for _, connection in pairs(record.connections) do
-                if connection then
-                    pcall(function() connection:Disconnect() end)
-                end
+                if connection then pcall(function() connection:Disconnect() end) end
             end
         end
         if object and object.Parent and record.values then
@@ -164,7 +162,6 @@ end
 
 local protectedWeaponDisplayRoots = setmetatable({}, { __mode = "k" })
 local protectedWeaponDisplayObjects = setmetatable({}, { __mode = "k" })
-local reconcileProtectedHeadlessObjects
 
 local function isWeaponDisplayName(name)
     local normalized = tostring(name or ""):lower():gsub("[^%w]", "")
@@ -217,7 +214,6 @@ local weaponDisplayRoot = workspace:FindFirstChild("WeaponDisplays")
 if weaponDisplayRoot then
     weaponDisplayRoot.DescendantAdded:Connect(function(object)
         protectedWeaponDisplayObjects[object] = true
-        if reconcileProtectedHeadlessObjects then task.defer(reconcileProtectedHeadlessObjects) end
         local ancestor = object
         while ancestor and ancestor ~= weaponDisplayRoot do
             if isWeaponDisplayName(ancestor.Name) then
@@ -235,7 +231,6 @@ workspace.ChildAdded:Connect(function(child)
         protectedWeaponDisplayObjects[child] = true
         child.DescendantAdded:Connect(function(object)
             protectedWeaponDisplayObjects[object] = true
-            if reconcileProtectedHeadlessObjects then task.defer(reconcileProtectedHeadlessObjects) end
             local ancestor = object
             while ancestor and ancestor ~= child do
                 if isWeaponDisplayName(ancestor.Name) then
@@ -333,37 +328,28 @@ local function startAccessoryRemoval(character)
     end
 end
 
-local function restoreHeadlessRecord(object, record)
-    if not object or not record then return end
-    if record.connections then
-        for _, connection in pairs(record.connections) do
-            if connection then pcall(function() connection:Disconnect() end) end
-        end
-    end
-    if object.Parent and record.values then
-        for property, original in pairs(record.values) do
-            pcall(function() object[property] = original end)
-        end
-    end
-    EterniumState.headlessOriginals[object] = nil
-end
-
-local function isHeadlessTarget(object)
-    if not object or not object.Parent or isProtectedWeaponDisplay(object) then return false end
-    if object:IsA("Accessory") or object:IsA("Accoutrement") or object:IsA("Tool") then return false end
+local function getHeadAncestor(object, character)
     local current = object
-    while current do
-        if current:IsA("Accessory") or current:IsA("Accoutrement") or current:IsA("Tool") then return false end
-        if current:IsA("BasePart") and current.Name == "Head" then
-            return object == current or object:IsA("Decal") or object:IsA("Texture")
+    while current and current ~= character do
+        if current:IsA("Accessory") or current:IsA("Accoutrement") or current:IsA("Tool") then
+            return nil
+        end
+        if current:IsA("BasePart") and current.Name == "Head" and current.Parent == character then
+            return current
         end
         current = current.Parent
     end
-    return false
+    return nil
 end
 
 local function trackHeadlessProperty(object, property)
-    if not isHeadlessTarget(object) then return end
+    if not object or not object.Parent then return end
+    local character = EterniumState.headlessCharacter
+    if not character then return end
+    local isHeadPart = object:IsA("BasePart") and object.Name == "Head" and object.Parent == character and property == "LocalTransparencyModifier"
+    local isHeadFace = (object:IsA("Decal") or object:IsA("Texture")) and property == "Transparency" and getHeadAncestor(object, character) ~= nil
+    if not isHeadPart and not isHeadFace then return end
+
     local record = EterniumState.headlessOriginals[object]
     if not record then
         record = { values = {}, connections = {} }
@@ -377,7 +363,9 @@ local function trackHeadlessProperty(object, property)
     if not record.connections[property] then
         local ok, connection = pcall(function()
             return object:GetPropertyChangedSignal(property):Connect(function()
-                if EterniumVisualSettings.Headless and object.Parent then
+                local stillHeadVisual = (property == "LocalTransparencyModifier" and object:IsA("BasePart") and object.Name == "Head" and object.Parent == character)
+                    or (property == "Transparency" and (object:IsA("Decal") or object:IsA("Texture")) and getHeadAncestor(object, character) ~= nil)
+                if EterniumVisualSettings.Headless and object.Parent and stillHeadVisual then
                     pcall(function()
                         if object[property] ~= 1 then object[property] = 1 end
                     end)
@@ -392,21 +380,12 @@ local function trackHeadlessProperty(object, property)
 end
 
 local function hideHeadlessPart(head)
-    if not head or not head:IsA("BasePart") or isProtectedWeaponDisplay(head) then return end
-    trackHeadlessProperty(head, "Transparency")
+    local character = EterniumState.headlessCharacter
+    if not character or not head or not head:IsA("BasePart") or head.Name ~= "Head" or head.Parent ~= character then return end
     trackHeadlessProperty(head, "LocalTransparencyModifier")
     for _, object in ipairs(head:GetDescendants()) do
         if object:IsA("Decal") or object:IsA("Texture") then
             trackHeadlessProperty(object, "Transparency")
-        end
-    end
-end
-
-reconcileProtectedHeadlessObjects = function()
-    refreshWeaponDisplayProtection()
-    for object, record in pairs(EterniumState.headlessOriginals) do
-        if object and isProtectedWeaponDisplay(object) then
-            restoreHeadlessRecord(object, record)
         end
     end
 end
@@ -417,7 +396,6 @@ local function applyHeadless()
         return true
     end
 
-    reconcileProtectedHeadlessObjects()
     local character = LocalPlayer.Character
     if not character then return false end
 
@@ -427,7 +405,7 @@ local function applyHeadless()
     end
 
     local headCount = 0
-    for _, object in ipairs(character:GetDescendants()) do
+    for _, object in ipairs(character:GetChildren()) do
         if object:IsA("BasePart") and object.Name == "Head" then
             hideHeadlessPart(object)
             headCount += 1
@@ -437,19 +415,13 @@ local function applyHeadless()
     if not EterniumState.headlessCharacterConnection then
         EterniumState.headlessCharacterConnection = character.DescendantAdded:Connect(function(object)
             if not EterniumVisualSettings.Headless or not object then return end
-            if object:IsA("BasePart") and object.Name == "Head" then
+            if object:IsA("BasePart") and object.Name == "Head" and object.Parent == character then
                 hideHeadlessPart(object)
                 return
             end
             if object:IsA("Decal") or object:IsA("Texture") then
-                local ancestor = object.Parent
-                while ancestor and ancestor ~= character do
-                    if ancestor:IsA("BasePart") and ancestor.Name == "Head" then
-                        trackHeadlessProperty(object, "Transparency")
-                        break
-                    end
-                    ancestor = ancestor.Parent
-                end
+                local head = getHeadAncestor(object, character)
+                if head then trackHeadlessProperty(object, "Transparency") end
             end
         end)
     end

@@ -1,7 +1,7 @@
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/loader.lua?v=1.2.6"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/loader.lua?v=1.2.8"))()
 ```
 
 ## Supported Games

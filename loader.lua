@@ -1,23 +1,23 @@
 local GameScripts = {
     [142823291] = {
         Name = "Murder Mystery 2",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua?v=1.2.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/mm2.lua?v=1.2.8",
     },
     [6961824067] = {
         Name = "Fling Things and People",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/ftap.lua?v=1.2.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/ftap.lua?v=1.2.8",
     },
     [12645083079] = {
         Name = "Giant Simulator: REBORN",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.2.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.2.8",
     },
     [3623096087] = {
         Name = "Muscle Legends",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.2.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.2.8",
     },
     [107778070777162] = {
         Name = "Steal an Egg",
-        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.2.6",
+        Url = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/games/runtime.lua?v=1.2.8",
     },
 }
 
@@ -129,8 +129,8 @@ local function IsNotFoundResponse(Source)
         or FirstLine:match('^%{"message"%s*:%s*"not found"') ~= nil
 end
 
-local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/version.txt?v=1.2.6"
-local FALLBACK_VERSION = "1.2.6"
+local VERSION_URL = "https://raw.githubusercontent.com/undeited/eternium/refs/heads/main/version.txt?v=1.2.8"
+local FALLBACK_VERSION = "1.2.8"
 
 local function NormalizeVersion(Source)
     if type(Source) ~= "string" then
