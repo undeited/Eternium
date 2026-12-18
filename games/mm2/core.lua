@@ -9,7 +9,7 @@ local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local LocalPlayer = Players.LocalPlayer
 
-local ETERNIUM_VERSION = EterniumUI.Version or "1.3.4"
+local ETERNIUM_VERSION = EterniumUI.Version or "1.3.5"
 local eterniumClosing = false
 
 local EterniumAimSettings = { Bone = "Head", Trigger = false, TriggerRange = 300, AutoFire = false, WallCheck = true, FOVCircle = false, FOVRadius = 120, AutoKill = false, AutoThrow = false }
@@ -19,6 +19,8 @@ local EterniumVisualSettings = {
     KillEffect = false, KillEffectColor = Color3.fromRGB(255, 0, 0),
     ChinaHat = false, ChinaHatColor = Color3.fromRGB(255, 123, 123),
     Korblox = false,
+    Korblox2 = false,
+    KorbloxSide = "Right",
     RTX = false, SkyOn = false, SkyType = "Sunset",
     WeatherOn = false, WeatherType = "LightRain", WeatherIntensity = 1, WeatherColor = Color3.fromRGB(200, 200, 255),
     Crosshair = false, CrosshairColor = Color3.fromRGB(255, 255, 255),

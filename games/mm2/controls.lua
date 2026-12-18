@@ -260,6 +260,20 @@ end })
 VisualsTab:AddSection({ Title = "Character Modifications" })
 VisualsTab:AddToggle({ Title = "Korblox", Description = "Apply the Korblox right leg on R15", Flag = "Korblox", Default = false, Callback = function(v)
     EterniumVisualSettings.Korblox = v
+    if v then
+        EterniumVisualSettings.Korblox2 = false
+        EterniumVisualSettings.KorbloxSide = "Right"
+    end
+    applyKorblox()
+end })
+VisualsTab:AddToggle({ Title = "Korblox 2", Description = "Apply the Korblox left leg on R15", Flag = "Korblox2", Default = false, Callback = function(v)
+    EterniumVisualSettings.Korblox2 = v
+    if v then
+        EterniumVisualSettings.Korblox = true
+        EterniumVisualSettings.KorbloxSide = "Left"
+    else
+        EterniumVisualSettings.Korblox = false
+    end
     applyKorblox()
 end })
 
@@ -565,33 +579,21 @@ TeleportTab:AddButton({ Title = "Map TP", Description = "Teleport to the current
 end })
 
 PlayersTab:AddSection({ Title = "Spectate" })
-PlayersTab:AddButton({ Title = "Spectate Murderer", Description = "Follow the murderer camera", ButtonText = "Watch", Callback = function()
-    local m = getMurderer()
-    if not m or not m.Character then
-        EterniumUI:Notify({ Title = "Spectate", Content = "No murderer found.", Style = "Warning", Duration = 2 })
-        return
+PlayersTab:AddToggle({ Title = "Spectate Murderer", Description = "Continuously follow the current murderer", Flag = "PlayersSpectateMurderer", Default = false, Callback = function(state)
+    miscSpectateMurderer = state
+    if state then miscActiveSpectateRole = "Murderer" end
+    if not state and miscActiveSpectateRole == "Murderer" then
+        miscActiveSpectateRole = miscSpectateSheriff and "Sheriff" or nil
     end
-    local h = m.Character:FindFirstChildOfClass("Humanoid")
-    if h then
-        workspace.CurrentCamera.CameraSubject = h
-        EterniumUI:Notify({ Title = "Spectate", Content = "Watching " .. m.DisplayName, Style = "Success", Duration = 2 })
-    end
+    miscSetupSpectate()
 end })
-PlayersTab:AddButton({ Title = "Spectate Sheriff", Description = "Follow the sheriff camera", ButtonText = "Watch", Callback = function()
-    local s = getSheriff()
-    if not s or not s.Character then
-        EterniumUI:Notify({ Title = "Spectate", Content = "No sheriff found.", Style = "Warning", Duration = 2 })
-        return
+PlayersTab:AddToggle({ Title = "Spectate Sheriff", Description = "Continuously follow the current sheriff", Flag = "PlayersSpectateSheriff", Default = false, Callback = function(state)
+    miscSpectateSheriff = state
+    if state then miscActiveSpectateRole = "Sheriff" end
+    if not state and miscActiveSpectateRole == "Sheriff" then
+        miscActiveSpectateRole = miscSpectateMurderer and "Murderer" or nil
     end
-    local h = s.Character:FindFirstChildOfClass("Humanoid")
-    if h then
-        workspace.CurrentCamera.CameraSubject = h
-        EterniumUI:Notify({ Title = "Spectate", Content = "Watching " .. s.DisplayName, Style = "Success", Duration = 2 })
-    end
-end })
-PlayersTab:AddButton({ Title = "Stop Spectating", Description = "Return to your own camera", ButtonText = "Stop", Callback = function()
-    local h = getLocalHumanoid()
-    if h then workspace.CurrentCamera.CameraSubject = h end
+    miscSetupSpectate()
 end })
 
 ServerTab:AddSection({ Title = "Server" })

@@ -431,9 +431,16 @@ end
 
 local KORBLOX_ASSET_ID = 139607718
 local KORBLOX_R15_PARTS = {
-    { name = "RightUpperLeg", bodyPart = Enum.BodyPartR15.RightUpperLeg },
-    { name = "RightLowerLeg", bodyPart = Enum.BodyPartR15.RightLowerLeg },
-    { name = "RightFoot", bodyPart = Enum.BodyPartR15.RightFoot },
+    Right = {
+        { name = "RightUpperLeg", bodyPart = Enum.BodyPartR15.RightUpperLeg },
+        { name = "RightLowerLeg", bodyPart = Enum.BodyPartR15.RightLowerLeg },
+        { name = "RightFoot", bodyPart = Enum.BodyPartR15.RightFoot },
+    },
+    Left = {
+        { name = "LeftUpperLeg", bodyPart = Enum.BodyPartR15.LeftUpperLeg },
+        { name = "LeftLowerLeg", bodyPart = Enum.BodyPartR15.LeftLowerLeg },
+        { name = "LeftFoot", bodyPart = Enum.BodyPartR15.LeftFoot },
+    },
 }
 local korbloxAssetRoots
 
@@ -509,6 +516,7 @@ local function newKorbloxState()
         r6Detached = {},
         r15Originals = {},
         r15Replacements = {},
+        side = EterniumVisualSettings.KorbloxSide or "Right",
         r6Target = nil,
         r6TargetLocalTransparency = nil,
     }
@@ -521,7 +529,7 @@ local function restoreKorblox()
 
     if state and state.kind == "R15" then
         if state.humanoid and state.humanoid.Parent and character and character.Parent then
-            for _, entry in ipairs(KORBLOX_R15_PARTS) do
+            for _, entry in ipairs(KORBLOX_R15_PARTS[state.side or "Right"]) do
                 local original = state.r15Originals[entry.name]
                 if original then
                     local ok, restored = pcall(function()
@@ -633,6 +641,7 @@ local function applyKorbloxR6(character, roots, state)
 end
 
 local function applyKorbloxR15(character, humanoid, roots, state)
+    local parts = KORBLOX_R15_PARTS[state.side or "Right"]
     local fixed = findKorbloxFolder(roots, { R15Fixed = true })
     if not fixed then
         fixed = findKorbloxFolder(roots, { R15 = true })
@@ -640,7 +649,7 @@ local function applyKorbloxR15(character, humanoid, roots, state)
     local artistIntent = findKorbloxFolder(roots, { R15ArtistIntent = true })
     local sources = {}
 
-    for _, entry in ipairs(KORBLOX_R15_PARTS) do
+    for _, entry in ipairs(parts) do
         sources[entry.name] = fixed and findKorbloxBodyPart({ fixed }, entry.name) or nil
         if not sources[entry.name] and artistIntent then
             sources[entry.name] = findKorbloxBodyPart({ artistIntent }, entry.name)
@@ -648,7 +657,7 @@ local function applyKorbloxR15(character, humanoid, roots, state)
     end
 
     local count = 0
-    for _, entry in ipairs(KORBLOX_R15_PARTS) do
+    for _, entry in ipairs(parts) do
         local source = sources[entry.name]
         local original = character:FindFirstChild(entry.name)
         if source and original and original:IsA("BasePart") then
@@ -679,7 +688,7 @@ local function applyKorbloxR15(character, humanoid, roots, state)
             end
         end
     end
-    return count == #KORBLOX_R15_PARTS
+    return count == #parts
 end
 
 local function applyKorblox()
@@ -735,6 +744,7 @@ local function applyKorblox()
         end
 
         local state = newKorbloxState()
+        state.side = EterniumVisualSettings.KorbloxSide or "Right"
         state.character = character
         state.humanoid = humanoid
         state.kind = "R15"

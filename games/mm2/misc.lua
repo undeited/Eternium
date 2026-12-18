@@ -83,24 +83,6 @@ local function miscSetupSpectate()
     miscHasSavedCameraSubject = false
 end
 
-MiscTab:AddToggle({ Title = "Spectate Murderer", Description = "Continuously follow the current murderer", Flag = "MiscSpectateMurderer", Default = false, Callback = function(state)
-    miscSpectateMurderer = state
-    if state then miscActiveSpectateRole = "Murderer" end
-    if not state and miscActiveSpectateRole == "Murderer" then
-        miscActiveSpectateRole = miscSpectateSheriff and "Sheriff" or nil
-    end
-    miscSetupSpectate()
-end })
-
-MiscTab:AddToggle({ Title = "Spectate Sheriff", Description = "Continuously follow the current sheriff", Flag = "MiscSpectateSheriff", Default = false, Callback = function(state)
-    miscSpectateSheriff = state
-    if state then miscActiveSpectateRole = "Sheriff" end
-    if not state and miscActiveSpectateRole == "Sheriff" then
-        miscActiveSpectateRole = miscSpectateMurderer and "Murderer" or nil
-    end
-    miscSetupSpectate()
-end })
-
 MiscTab:AddSection({ Title = "Quick Travel" })
 
 local function miscTeleportToPlayer(target)
