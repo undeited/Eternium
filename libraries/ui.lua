@@ -2,7 +2,7 @@ local EterniumUI = (function()
 
 local EterniumUI = {}
 EterniumUI._Internal = {}
-local EterniumVersion = "1.3.1"
+local EterniumVersion = "1.3.2"
 local EterniumEnvironment
 if type(getgenv) == "function" then
     local EnvironmentSuccess, EnvironmentResult = pcall(getgenv)
@@ -1707,6 +1707,9 @@ EterniumUI._Internal.EterniumUI_OpenDropdown = function(entry)
     local virtualFilteredValues = {}
     local virtualRefreshRows
     local isSelected
+    local function isDisabledValue(value)
+        return type(entry.isDisabled) == "function" and entry.isDisabled(value) == true
+    end
     local function filterOptions()
         local q = searchBox and EterniumUI._Internal.EterniumUI_SearchText(searchBox.Text) or ""
         if entry.virtualized then
