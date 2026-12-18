@@ -9874,7 +9874,7 @@ EterniumUI._Internal.EterniumUI_SetSearchText = function(row, title, description
     local previousTitle, previousDescription = row:GetAttribute("EterniumUI_SearchTitle"), row:GetAttribute("EterniumUI_SearchDescription")
     row:SetAttribute("EterniumUI_SearchTitle", displayTitle)
     row:SetAttribute("EterniumUI_SearchDescription", displayDescription)
-    local text = displayTitle .. " " .. displayDescription .. " " .. EterniumUI_SearchOriginal(originalTitle) .. " " .. EterniumUI_SearchOriginal(originalDescription)
+    local text = displayTitle .. " " .. displayDescription .. " " .. EterniumUI._Internal.EterniumUI_SearchOriginal(originalTitle) .. " " .. EterniumUI._Internal.EterniumUI_SearchOriginal(originalDescription)
     if row:GetAttribute("EterniumUI_SearchText") == text and previousTitle == displayTitle and previousDescription == displayDescription then return end
     row:SetAttribute("EterniumUI_SearchText", text)
     row:SetAttribute("EterniumUI_SearchFolded", EterniumUI._Internal.EterniumUI_SearchText(text))
@@ -15117,7 +15117,7 @@ function EterniumUI:CreateWindow(options)
 
             data.Button = btn; data.Label = lbl; data.Page = nil; data.Icon = iconLbl
             data.IconInitial = iconInitial; data.Active = false; data.Title = EterniumUI._Internal.EterniumUI_TranslateText(tabTitle)
-            data.DockSearchText = EterniumUI._Internal.EterniumUI_SearchText(data.Title .. " " .. EterniumUI_SearchOriginal(tabTitle))
+            data.DockSearchText = EterniumUI._Internal.EterniumUI_SearchText(data.Title .. " " .. EterniumUI._Internal.EterniumUI_SearchOriginal(tabTitle))
             local panelButton = Instance.new("TextButton")
             panelButton.Name = "EterniumUI_DockItem"
             panelButton.Size = UDim2.new(1, 0, 0, 42)
@@ -15229,7 +15229,7 @@ function EterniumUI:CreateWindow(options)
             end
             EterniumUI._Internal.EterniumUI_BindLocaleRefresh(btn, function()
                 data.Title = EterniumUI._Internal.EterniumUI_TranslateText(tabTitle)
-                data.DockSearchText = EterniumUI._Internal.EterniumUI_SearchText(data.Title .. " " .. EterniumUI_SearchOriginal(tabTitle))
+                data.DockSearchText = EterniumUI._Internal.EterniumUI_SearchText(data.Title .. " " .. EterniumUI._Internal.EterniumUI_SearchOriginal(tabTitle))
                 panelButton.Text = data.Title
                 updateSidebarTab(data)
                 queueDockLayout()
